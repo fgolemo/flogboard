@@ -18,6 +18,18 @@ conda activate flogboard
 pytest
 ```
 
+Skip the model-based tests (~25 s) with `pytest -m "not slow"`.
+
+Demos (one per component):
+
+```bash
+python scripts/demo_paper.py tests/data/20261110_130343.jpg
+```
+
+```bash
+python scripts/demo_segment.py tests/data/20261110_130222.jpg
+```
+
 ```bash
 ruff check .
 ```
@@ -39,6 +51,8 @@ conda env update -f environment.yml --prune
 | `FLOGBOARD_DATA_DIR` | `./data` | Projects, images, exports, SQLite DB |
 | `FLOGBOARD_PASSWORD` | unset | Shared login password |
 | `FLOGBOARD_MODEL` | `birefnet-general-lite` | rembg segmentation model |
+| `FLOGBOARD_DEVICE` | `auto` | `auto` (CUDA if available, else CPU), `cuda`, `coreml`, `cpu` |
+| `FLOGBOARD_MODEL_DIR` | `~/.u2net` | Model weights cache (downloaded on first use, ~220 MB) |
 
 ## Layout
 
