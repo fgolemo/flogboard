@@ -22,6 +22,10 @@ pytest
 ruff check .
 ```
 
+```bash
+ruff format .
+```
+
 To update an existing env after dependency changes:
 
 ```bash

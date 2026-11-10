@@ -32,7 +32,7 @@ where = ["backend"]
 testpaths = ["tests"]
 
 [tool.ruff]
-line-length = 100
+line-length = 120
 target-version = "py312"
 extend-exclude = ["frontend", "data"]
 
