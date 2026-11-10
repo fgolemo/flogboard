@@ -1,0 +1,47 @@
+# FlogBoard
+
+Photograph a tool on a sheet of US letter paper, get a 3D-printable holder for a 1" pegboard.
+
+Specs: [specs/00-overview.md](specs/00-overview.md), plan: [specs/01-implementation-plan.md](specs/01-implementation-plan.md), status: [specs/progress.md](specs/progress.md).
+
+## Development setup (macOS)
+
+```bash
+conda env create -f environment.yml
+```
+
+```bash
+conda activate flogboard
+```
+
+```bash
+pytest
+```
+
+```bash
+ruff check .
+```
+
+To update an existing env after dependency changes:
+
+```bash
+conda env update -f environment.yml --prune
+```
+
+## Configuration
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `FLOGBOARD_DATA_DIR` | `./data` | Projects, images, exports, SQLite DB |
+| `FLOGBOARD_PASSWORD` | unset | Shared login password |
+| `FLOGBOARD_MODEL` | `birefnet-general-lite` | rembg segmentation model |
+
+## Layout
+
+```
+backend/flogboard/  vision/ cad/ api/ db.py config.py
+frontend/           Vue 3 + Vite app (M8+)
+scripts/            standalone demos per component
+tests/              pytest, fixture photos in tests/data/
+docker/             deployment (M11)
+```
