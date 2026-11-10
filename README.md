@@ -31,6 +31,10 @@ python scripts/demo_segment.py tests/data/20261110_130222.jpg
 ```
 
 ```bash
+python scripts/demo_contour.py tests/data/20261110_130222.jpg --offset 1 --out /tmp/flogboard
+```
+
+```bash
 ruff check .
 ```
 

@@ -82,3 +82,22 @@ Requested: far fewer anchor points on straight runs and gentle curves, with a de
 - **Note for M4:** on convex curves the simplified chords lie up to `tolerance_mm` inside the traced outline, e.g. −1.25 % area at 1 mm on an ellipse. Pocket clearance should account for it: use the dense outline for CAD, or clearance ≥ tolerance.
 - `scripts/demo_segment.py` has a tolerance slider (`--tolerance` sets the start value). It re-simplifies the stored traced outline and does not call the model.
 - Tests: 39 passing; new tests cover straight edges collapsing, point count falling as tolerance grows, Hausdorff distance ≤ tolerance, and holes kept.
+
+## M3 — Contour operations and 2D export (2026-11-10)
+
+New modules (kept out of `contour.py`, which stays the mask → outline step):
+
+- `vision/edit.py`: pure functions that return a new `Silhouette` and never modify the input, so the traced original stays available for reset.
+  - `offset(sil, mm)`: true offset with round joins (enlarge > 0, shrink < 0). Holes shrink when the outline grows. If a shrink splits the shape, the largest piece is kept; shrinking it away entirely raises `EditError`.
+  - `derive(original, offset_mm, tolerance_mm)`: offset on the dense traced outline, then simplify. Both values are slider-friendly and never touch the model. This is the intended source of the editable outline in M7/M9.
+  - Point edits, addressed by (ring, index), with ring 0 = outline and 1.. = holes: `move_point`, `insert_point`, `insert_point_near` (edge closest to a click), `delete_point` (deleting from a 3-point hole removes the hole), `delete_hole`.
+  - `repair()` runs after each edit (`fix=False` skips it while dragging). It uses GEOS `make_valid(method="structure")`, which keeps the union of the enclosed areas instead of cutting off a loop. Pieces touching at a point are fused by a 0.1 mm round closing, and otherwise the largest piece is kept.
+  - `rotate(sil, deg)`: positive = clockwise on screen (y down).
+- `vision/export2d.py`:
+  - `to_svg(sil, frame="tight"|"sheet", margin_mm=5, style="fill"|"outline")`: width/height in mm and viewBox in mm, so it imports at 1:1. One subpath per ring with even-odd fill.
+  - `to_png(sil, px_per_mm=10, ...)`: 1-bit, black tool on white (or `invert`), DPI metadata (254 at 10 px/mm) for true print size.
+  - `to_mask(...)`: rasterises by pixel centre (scikit-image), exact on axis-aligned edges. It replaces `contour.silhouette_mask`; OpenCV's `fillPoly` added a 1-px boundary bias.
+- `scripts/demo_contour.py <photo | silhouette.json> --offset 1 --tolerance 0.5 --out DIR [--save plot.png]` writes SVG + PNG and plots the original against the edited outline.
+- `scikit-image` is now a direct dependency (it was only transitive via rembg).
+- Tests: 59 passing. They cover offset round trips (±0.5/2/5 mm, Hausdorff < 0.05 mm), true-offset area, holes, neck splitting, self-intersection repair (drag across an edge, figure-8, a loop touching at a point), point edits, rotation direction, SVG mm dimensions parsed back with svgelements, and PNG size/DPI/area.
+- Observed: a large positive offset narrows thin holes (e.g. between closed scissor blades) into slivers with a short spike. The editor can delete such holes (`delete_hole`).

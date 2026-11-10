@@ -7,10 +7,10 @@ from flogboard.vision.contour import (
     NoObjectError,
     Silhouette,
     mask_to_silhouette,
-    silhouette_mask,
     simplify,
     trace_mask,
 )
+from flogboard.vision.export2d import to_mask
 
 PPM = 10.0  # px per mm
 SHEET = (2159, 2794)  # w, h px
@@ -113,7 +113,7 @@ def test_roundtrip_dict_and_raster():
     again = Silhouette.from_dict(sil.to_dict())
     assert again.polygon.equals(sil.polygon)
     assert again.sheet_mm == sil.sheet_mm
-    assert iou(silhouette_mask(again, PPM), m.astype(bool)) > 0.98
+    assert iou(to_mask(again, PPM, frame="sheet"), m.astype(bool)) > 0.98
 
 
 def test_empty_mask_raises():

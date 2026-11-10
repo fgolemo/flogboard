@@ -150,14 +150,3 @@ def _make_valid_polygon(poly: Polygon) -> Polygon:
     fixed = shapely.make_valid(poly)
     parts = [p for g in shapely.get_parts(fixed) for p in shapely.get_parts(g) if isinstance(p, Polygon)]
     return max(parts, key=lambda p: p.area)
-
-
-def silhouette_mask(sil: Silhouette, px_per_mm: float) -> np.ndarray:
-    """Rasterise a silhouette back to a boolean mask of the sheet (for previews, PNG export and tests)."""
-    w, h = (round(v * px_per_mm) for v in sil.sheet_mm)
-    out = np.zeros((h, w), np.uint8)
-    ext = np.round(np.asarray(sil.polygon.exterior.coords) * px_per_mm - 0.5).astype(np.int32)
-    cv2.fillPoly(out, [ext], 1)
-    for ring in sil.polygon.interiors:
-        cv2.fillPoly(out, [np.round(np.asarray(ring.coords) * px_per_mm - 0.5).astype(np.int32)], 0)
-    return out.astype(bool)

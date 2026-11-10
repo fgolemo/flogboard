@@ -13,6 +13,7 @@ dependencies = [
     "pillow",
     "pillow-heif",
     "shapely>=2",
+    "scikit-image",
     "rembg",
     "onnxruntime",
     "build123d",
