@@ -1,0 +1,8 @@
+{
+  "_note": "Shapes-mode example in photo mm for 20261110_130222.jpg: two pegs through the scissor finger holes.",
+  "rotation_deg": 0,
+  "shapes": [
+    {"kind": "circle", "cx": 84, "cy": 75, "r": 6},
+    {"kind": "circle", "cx": 126, "cy": 66, "r": 7}
+  ]
+}

@@ -35,6 +35,14 @@ python scripts/demo_contour.py tests/data/20261110_130222.jpg --offset 1 --out /
 ```
 
 ```bash
+python scripts/demo_holder.py pocket tests/data/outlines/20261110_130222.json --recess --out /tmp/holder.stl
+```
+
+```bash
+python scripts/demo_holder.py shapes tests/data/shapes_scissors.json --out /tmp/pegs.stl
+```
+
+```bash
 ruff check .
 ```
 

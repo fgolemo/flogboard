@@ -101,3 +101,25 @@ New modules (kept out of `contour.py`, which stays the mask → outline step):
 - `scikit-image` is now a direct dependency (it was only transitive via rembg).
 - Tests: 59 passing. They cover offset round trips (±0.5/2/5 mm, Hausdorff < 0.05 mm), true-offset area, holes, neck splitting, self-intersection repair (drag across an edge, figure-8, a loop touching at a point), point edits, rotation direction, SVG mm dimensions parsed back with svgelements, and PNG size/DPI/area.
 - Observed: a large positive offset narrows thin holes (e.g. between closed scissor blades) into slivers with a short spike. The editor can delete such holes (`delete_hole`).
+
+## M4 — Holder block CAD (2026-11-10)
+
+- `cad/holder.py` (build123d / OpenCascade, no external CAD):
+  - **Frames.** Inputs are in photo mm. Parts come out in the *mount frame*: origin at the selection centre, x right, y = up on the pegboard, z out of the board. This is also the print orientation: back on the bed at z = 0, pocket opening up, no supports. `rotation_deg` is the pegboard-up direction in the photo, clockwise.
+  - **Pocket mode.** `build_pocket_holder(silhouette, RectSelection | CircleSelection, PocketParams)`. The block is a rounded rectangle or circle extruded to floor + depth, with 0.6 mm chamfers on the outer top and bottom edges. The silhouette, grown by the clearance, is cut from the floor up. Silhouette holes become islands, and where the silhouette crosses the selection edge the pocket is open. Defaults: depth 15, floor 2, clearance 0.5.
+  - **Recess (opt-in).** Stack from the bed: floor | cavity (= opening swept down by d) | 45° transition (d high) | lip (2 mm).
+    - The transition is exact: opening ⊕ triangle T in the (y, z) plane = straight prism ∪ prism extruded along (0, −d, −d) ∪ one triangular prism per outline edge. The last part matters where the opening is thinner than d.
+    - Holes too short (in y) to survive the sweep are filled, because their island would float in the lip.
+    - Lip slivers cut off from everything (seen once: 0.17 mm³ next to a circle edge) are dropped, up to 1 % of the volume; above that it's an error.
+    - Verified two ways: the removed volume equals the integral of the swept 2D slices to < 1e-4 (test), and a cross-section shows the 45° step on the island under the lip.
+  - **Shapes mode.** `build_shapes_holder([CircleShape | RectShape], ShapesParams)`: pegs (with tip chamfers) on a back plate whose outline is the convex hull of the shapes + 4 mm, rounded. `plate_outline()` gives the 2D outline for the live UI preview.
+  - Output: `Holder(solid, footprint, thickness, pocket, info)`. Footprint and thickness are what M6 needs to place rails.
+  - `overhang_report()` works on the exact B-rep faces, not a mesh: STL facets on the small chamfer cones tilt to 47°, which gave false positives. A negative-control test confirms it catches a 20 mm shelf.
+- `cad/mesh.py`: fast mesh through OCC's C++ STL writer plus a numpy parser (~20× faster than `Shape.tessellate()`), and `is_watertight()`.
+- `scripts/demo_holder.py pocket|shapes <json> [--rect/--circle] [--rotation] [--depth] [--recess] --out x.stl [--save view.png]`: shaded 3D view and printability summary. Example shapes file: `tests/data/shapes_scissors.json`.
+- Fixtures: `tests/data/outlines/*.json`, the 13 simplified outlines at 0.5 mm, so CAD tests don't need the model.
+- **Done criteria met:**
+  - Every fixture × rectangle/circle × recess on/off gives one valid, watertight solid with no overhang steeper than 45°: 52 cases, plus ±90°/30° rotations and shapes mode.
+  - Build times: 0.1 s plain, 0.7–1.5 s with recess.
+- Tests: 125 passing (~70 s in total, of which ~35 s is the CAD sweep).
+- Not in M4: slot rails, hooks and short-holder rail extension (M5/M6). Peg end flanges (later).
