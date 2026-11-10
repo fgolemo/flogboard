@@ -2,7 +2,15 @@ import cv2
 import numpy as np
 import pytest
 
-from flogboard.vision.contour import NoObjectError, Silhouette, mask_to_silhouette, silhouette_mask
+from flogboard.vision.contour import (
+    DEFAULT_SIMPLIFY_MM,
+    NoObjectError,
+    Silhouette,
+    mask_to_silhouette,
+    silhouette_mask,
+    simplify,
+    trace_mask,
+)
 
 PPM = 10.0  # px per mm
 SHEET = (2159, 2794)  # w, h px
@@ -59,15 +67,42 @@ def test_tool_off_the_sheet_is_closed_along_edge():
     assert sil.area_mm2 == pytest.approx(35.9 * 50.1, rel=0.02)
 
 
-def test_point_budget_respected_for_wiggly_outline():
+def test_straight_edges_collapse_to_corners():
+    m = blank()
+    cv2.rectangle(m, (500, 400), (1499, 1199), 1, -1)
+    dense = trace_mask(m.astype(bool), PPM)
+    assert dense.n_points > 1000
+    # Smoothing rounds each corner slightly, so a few points per corner remain.
+    assert simplify(dense, DEFAULT_SIMPLIFY_MM).n_points <= 12
+
+
+def test_simplify_is_monotonic_and_bounded():
     m = blank()
     t = np.linspace(0, 2 * np.pi, 4000, endpoint=False)
     r = 600 + 40 * np.sin(37 * t) + 15 * np.sin(91 * t)
     pts = np.stack([1080 + r * np.cos(t), 1400 + r * np.sin(t)], axis=1).astype(np.int32)
     cv2.fillPoly(m, [pts], 1)
-    sil = mask_to_silhouette(m.astype(bool), PPM, max_points=300)
-    assert 50 <= sil.n_points <= 300
-    assert iou(silhouette_mask(sil, PPM), m.astype(bool)) > 0.97
+    dense = trace_mask(m.astype(bool), PPM)
+    counts = []
+    for tol in (0.1, 0.25, 0.5, 1.0, 2.0):
+        s = simplify(dense, tol)
+        counts.append(s.n_points)
+        assert s.polygon.is_valid
+        assert s.polygon.hausdorff_distance(dense.polygon) <= tol + 1e-6
+    assert counts == sorted(counts, reverse=True)
+    assert counts[0] > counts[-1]
+    assert simplify(dense, 0).n_points == dense.n_points
+
+
+def test_simplify_keeps_holes_and_sheet():
+    m = blank()
+    cv2.ellipse(m, (1000, 1300), (400, 700), 30, 0, 360, 1, -1)
+    cv2.circle(m, (1000, 1300), 120, 0, -1)
+    dense = trace_mask(m.astype(bool), PPM)
+    s = simplify(dense, 1.0)
+    assert len(s.polygon.interiors) == 1
+    assert s.sheet_mm == dense.sheet_mm
+    assert s.area_mm2 == pytest.approx(dense.area_mm2, rel=0.02)  # chords cut slightly into convex curves
 
 
 def test_roundtrip_dict_and_raster():

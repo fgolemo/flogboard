@@ -57,4 +57,4 @@ def test_segment_fixture(segmenter, filename):
     expected = EXPECTED[filename]
     assert sil.area_mm2 == pytest.approx(expected["area_mm2"], rel=0.03)
     assert len(sil.polygon.interiors) == expected["holes"]
-    assert sil.n_points <= 300
+    assert sil.n_points <= 200

@@ -50,23 +50,25 @@ class NoObjectError(RuntimeError):
     pass
 
 
-def mask_to_silhouette(
+DEFAULT_SIMPLIFY_MM = 0.5  # max deviation of the simplified outline from the traced one
+SIMPLIFY_RANGE_MM = (0.0, 3.0)  # sensible slider range; 0 keeps every traced point
+
+
+def trace_mask(
     mask: np.ndarray,
     px_per_mm: float,
     *,
     min_hole_mm2: float = 20.0,
     cleanup_mm: float = 0.5,
     smooth_mm: float = 0.3,
-    max_points: int = 300,
-    max_tolerance_mm: float = 1.0,
 ) -> Silhouette:
-    """Convert a boolean mask of the rectified sheet into a simplified polygon in mm.
+    """Trace a boolean mask of the rectified sheet into a dense, smoothed polygon in mm (one vertex per edge pixel).
 
+    This is the expensive-to-recompute "original" outline; keep it and derive editable versions with `simplify`.
     - Morphological closing (radius `cleanup_mm`) bridges hairline gaps; specks go with the largest-component step.
     - Only the largest connected component is kept (one tool per photo).
     - Holes smaller than `min_hole_mm2` are filled; larger ones (scissor handles) are kept.
-    - The outline is smoothed (Gaussian, sigma `smooth_mm`) and simplified with the smallest Douglas-Peucker
-      tolerance that brings the total vertex count to `max_points` or fewer (capped at `max_tolerance_mm`).
+    - The outline is smoothed (Gaussian, sigma `smooth_mm`).
     A tool running off the sheet is closed along the sheet edge, since the mask ends there.
     """
     h, w = mask.shape
@@ -106,29 +108,29 @@ def mask_to_silhouette(
     exterior[:, 0] = np.clip(exterior[:, 0], 0, sheet[0])
     exterior[:, 1] = np.clip(exterior[:, 1], 0, sheet[1])
 
-    poly = _make_valid_polygon(Polygon(exterior, holes))
-    poly = simplify_to_budget(poly, max_points, max_tolerance_mm)
-    return Silhouette(orient(poly), sheet)
+    return Silhouette(orient(_make_valid_polygon(Polygon(exterior, holes))), sheet)
 
 
-def simplify_to_budget(poly: Polygon, max_points: int = 300, max_tolerance_mm: float = 1.0) -> Polygon:
-    """Smallest Douglas-Peucker tolerance (binary search) that yields at most `max_points` vertices."""
+def simplify(sil: Silhouette, tolerance_mm: float = DEFAULT_SIMPLIFY_MM) -> Silhouette:
+    """Drop anchor points: Douglas-Peucker with `tolerance_mm` as the max allowed deviation.
 
-    def count(p: Polygon) -> int:
-        return len(p.exterior.coords) - 1 + sum(len(r.coords) - 1 for r in p.interiors)
+    Straight runs collapse to their end points and gentle curves to a few points; tight curves keep more. Pure
+    geometry (milliseconds), so it can back a UI slider without re-running segmentation. Note that on convex curves
+    the chords lie up to `tolerance_mm` inside the traced outline.
+    """
+    lo, hi = SIMPLIFY_RANGE_MM
+    tolerance_mm = float(np.clip(tolerance_mm, lo, hi))
+    if tolerance_mm == 0:
+        return sil
+    poly = _make_valid_polygon(sil.polygon.simplify(tolerance_mm, preserve_topology=True))
+    return Silhouette(orient(poly), sil.sheet_mm)
 
-    lo, hi = 0.0, max_tolerance_mm
-    best = _make_valid_polygon(poly.simplify(hi, preserve_topology=True))
-    if count(best) > max_points:
-        return best  # very complex outline: accept more points rather than lose accuracy
-    for _ in range(12):
-        mid = (lo + hi) / 2
-        cand = _make_valid_polygon(poly.simplify(mid, preserve_topology=True))
-        if count(cand) <= max_points:
-            best, hi = cand, mid
-        else:
-            lo = mid
-    return best
+
+def mask_to_silhouette(
+    mask: np.ndarray, px_per_mm: float, *, tolerance_mm: float = DEFAULT_SIMPLIFY_MM, **trace_kwargs
+) -> Silhouette:
+    """`trace_mask` followed by `simplify`."""
+    return simplify(trace_mask(mask, px_per_mm, **trace_kwargs), tolerance_mm)
 
 
 def _smooth_closed(pts: np.ndarray, sigma: float) -> np.ndarray:

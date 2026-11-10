@@ -62,3 +62,23 @@ Remaining small flaws, to be fixed in the trace editor (M9):
 Hint for users: soft, overhead light reduces shadow bumps.
 
 - Tests: 37 passing (`pytest`, ~29 s; `-m "not slow"` skips the 2 model tests, which also skip automatically when the weights are not cached).
+
+## M2 follow-up — adjustable anchor-point reduction (2026-11-10)
+
+Requested: far fewer anchor points on straight runs and gentle curves, with a default that a UI slider can change, and no model re-run.
+
+- `contour.py` is split into two steps:
+  - `trace_mask(mask, px_per_mm)` → the dense, smoothed outline: one point per edge pixel, 2,700–8,000 points, ~10 ms. This is the "original" to store per project (M7). Reset and the slider both work from it.
+  - `simplify(silhouette, tolerance_mm=0.5)` → Douglas–Peucker with `tolerance_mm` as the maximum deviation from the traced outline. 1–5 ms, so it can drive a live slider. Range `SIMPLIFY_RANGE_MM = (0, 3)`; 0 keeps every traced point.
+  - `mask_to_silhouette(...)` = trace + simplify. The old fixed 300-point budget is gone.
+- Default **0.5 mm**, chosen visually: straight edges collapse to their end points and the scissor finger holes stay round. At 1 mm they look polygonal.
+
+| Fixture | Old (≤ 300 budget) | 0.3 mm | **0.5 mm** | 1.0 mm |
+|---|---|---|---|---|
+| Calipers (5 photos) | ~300 | 50–69 | 37–47 | 26–30 |
+| Tape measures (4) | ~300 | 91–103 | 69–77 | 41–52 |
+| Scissors (4) | ~300 | 105–122 | 84–92 | 58–64 |
+
+- **Note for M4:** on convex curves the simplified chords lie up to `tolerance_mm` inside the traced outline, e.g. −1.25 % area at 1 mm on an ellipse. Pocket clearance should account for it: use the dense outline for CAD, or clearance ≥ tolerance.
+- `scripts/demo_segment.py` has a tolerance slider (`--tolerance` sets the start value). It re-simplifies the stored traced outline and does not call the model.
+- Tests: 39 passing; new tests cover straight edges collapsing, point count falling as tolerance grows, Hausdorff distance ≤ tolerance, and holes kept.
