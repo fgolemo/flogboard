@@ -23,7 +23,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest", "ruff", "matplotlib", "httpx"]
+dev = ["pytest", "ruff", "matplotlib", "scipy", "httpx"]
 
 [tool.setuptools.packages.find]
 where = ["backend"]
@@ -38,3 +38,6 @@ extend-exclude = ["frontend", "data"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "UP", "B"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["flogboard"]
