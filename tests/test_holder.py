@@ -173,9 +173,9 @@ def test_shapes_mode_needs_shapes():
 def test_overhang_report_catches_flat_overhang():
     import build123d as bd
 
-    stem = bd.Solid.make_box(10, 10, 10)
-    shelf = bd.Solid.make_box(30, 10, 2).translate((0, 0, 10))  # 20 mm unsupported shelf
+    stem = bd.Solid.make_box(10, 30, 10)
+    shelf = bd.Solid.make_box(30, 30, 2).translate((0, 0, 10))  # 20 mm unsupported shelf, 30 mm wide
     part = stem.fuse(shelf).clean()
     report = overhang_report(part)
-    assert report["area"] == pytest.approx(200)
+    assert report["area"] == pytest.approx(600)
     assert report["span"] == pytest.approx(20)

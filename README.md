@@ -43,6 +43,10 @@ python scripts/demo_holder.py shapes tests/data/shapes_scissors.json --out /tmp/
 ```
 
 ```bash
+python scripts/demo_hooks.py --out data/coupon
+```
+
+```bash
 ruff check .
 ```
 

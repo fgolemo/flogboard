@@ -380,7 +380,7 @@ def overhang_report(part: bd.Shape, max_angle_deg: float = 45.0, tol_deg: float 
 
     Works on the exact B-rep (plane normals, sampled normals on curved faces) rather than a mesh, whose facets on
     small chamfer cones tilt a few degrees past the true surface. Returns the total offending area and the largest
-    horizontal extent of an offending face (bridge span).
+    bridge span: per face the *narrower* horizontal extent (a slot ceiling 30 mm long and 5 mm wide bridges 5 mm).
     """
     limit = -math.sin(math.radians(max_angle_deg + tol_deg))  # n_z below this is steeper than allowed
     area, span = 0.0, 0.0
@@ -394,5 +394,5 @@ def overhang_report(part: bd.Shape, max_angle_deg: float = 45.0, tol_deg: float 
             nz = min(face.normal_at(u, v).Z for u in (0.1, 0.5, 0.9) for v in (0.1, 0.5, 0.9))
         if nz < limit:
             area += face.area
-            span = max(span, bb.size.X, bb.size.Y)
+            span = max(span, min(bb.size.X, bb.size.Y))
     return {"area": area, "span": span}

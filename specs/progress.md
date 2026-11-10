@@ -123,3 +123,32 @@ New modules (kept out of `contour.py`, which stays the mask → outline step):
   - Build times: 0.1 s plain, 0.7–1.5 s with recess.
 - Tests: 125 passing (~70 s in total, of which ~35 s is the CAD sweep).
 - Not in M4: slot rails, hooks and short-holder rail extension (M5/M6). Peg end flanges (later).
+
+## M5 — Pegboard hooks and joint (2026-11-10, software part; print test pending)
+
+- `cad/hooks.py`.
+  - **Hook:** a side profile (y-z) extruded 4.2 mm wide, printed lying on the profile.
+  - **Arc pegs.** Both pegs are concentric arcs around one centre C (16 mm above the upper hole, mid-board), so the hook mounts and comes off by a single rotation about C: each arc slides along itself through its hole.
+    - Everything else on the hook is below C, so it swings away from the board.
+    - Gravity and the holder's moment act against removal.
+    - The upper arc rises behind the board, so straight pull-out is blocked.
+    - First attempt was a right-angle J tip. Rejected: a square peg in a round hole has only 2·√(r² − (w/2)²) = 4.76 mm of height at its side faces, and an L-bend cannot turn through a 4.76 × 4.76 mm tunnel. A motion search found no path.
+  - **Sizing:** the arc bands are solved to fill that effective slot minus `peg_clearance` along the whole board thickness, centred on each hole.
+  - **Joint (profile-only, so no x-variation is needed in the hook).** Above the upper peg the spine continues only as a front *tab* (3 mm), leaving a gap to the board. The holder's rail channel (open at the bottom) slides down over spine and tab, and the holder's *lip* (2.25 mm) drops behind the tab. The holder rests on the tab top; pulling away from the board catches the lip on the tab; it comes off only by lifting ~8 mm. The holder's back rests on the board and the channel is 5.75 mm deep (`standoff`).
+  - `rail(x, y)` returns the boss (to add) and channels (to cut) in the holder's mount frame. `hook_x_positions(width)` puts as many hooks on the 1" grid as fit, centred, minimum 1. `PegboardConfig` / `JointConfig` are frozen dataclasses; `hook_solid` is cached per config.
+  - `removal_check`, `pull_out_blocked`: 2D checks against a board with effective-height slots.
+  - `overhang_report` now reports the bridge span as the narrower extent of a face (a channel ceiling 30 × 4.7 mm bridges 4.7 mm).
+- **Verified in software** (tests):
+  - mounting rotation is collision-free and clears the board at ~46°, in 2D for 1/8", 3/16" and 1/4" boards and in 3D with real round holes;
+  - straight pull-out is blocked;
+  - hook and rail have no interference at rest; 0.25 mm play, then capture when pulled out or pushed sideways; free once lifted past the tab;
+  - all parts are valid and watertight; hooks have no overhangs; the rail/coupon only has 4.7 mm bridges.
+- `scripts/demo_hooks.py --out data/coupon` writes the hook, the coupon block (3 rails, fit 0.15/0.25/0.35 = 1/2/3 dimples), 3 hooks (peg clearance 0.15/0.25/0.35 = 1/2/3 dimples), a combined plate STL and `mounting.png`.
+- Tests: 152 passing.
+
+### Human gate — print test
+
+1. Print `data/coupon/coupon_plate.stl` (or the individual STLs) on the P1S: PLA or PETG, 0.2 mm layers, hooks exactly as exported (lying on their side), 4+ walls, no supports.
+2. Hooks: mount each in the board as shown in `mounting.png`. Pick the one with the least play that still goes in and out without force. Its peg clearance becomes `JointConfig.peg_clearance`.
+3. Rails: with one good hook mounted, slide each rail of the block down onto it. Pick the smallest fit that slides freely and seats fully. It becomes `JointConfig.fit`.
+4. Also report: does the lip catch when pulling the block straight away from the board? Does anything feel weak?
