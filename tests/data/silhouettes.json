@@ -1,0 +1,55 @@
+{
+ "_note": "birefnet-general-lite, refine pass, threshold 0.8. Silhouettes checked visually on 2026-11-10 (see specs/progress.md, M2).",
+ "20261109_234750.jpg": {
+  "holes": 0,
+  "area_mm2": 5856.0
+ },
+ "20261110_130146.jpg": {
+  "holes": 2,
+  "area_mm2": 2597.0
+ },
+ "20261110_130204.jpg": {
+  "holes": 1,
+  "area_mm2": 2457.0
+ },
+ "20261110_130222.jpg": {
+  "holes": 3,
+  "area_mm2": 4273.0
+ },
+ "20261110_130229.jpg": {
+  "holes": 3,
+  "area_mm2": 4667.0
+ },
+ "20261110_130253.jpg": {
+  "holes": 0,
+  "area_mm2": 7166.0
+ },
+ "20261110_130305.jpg": {
+  "holes": 0,
+  "area_mm2": 5684.0
+ },
+ "20261110_130343.jpg": {
+  "holes": 0,
+  "area_mm2": 6327.0
+ },
+ "20261110_130349.jpg": {
+  "holes": 0,
+  "area_mm2": 5642.0
+ },
+ "20261110_130402.jpg": {
+  "holes": 3,
+  "area_mm2": 4151.0
+ },
+ "20261110_130411.jpg": {
+  "holes": 3,
+  "area_mm2": 4664.0
+ },
+ "20261110_130426.jpg": {
+  "holes": 1,
+  "area_mm2": 2536.0
+ },
+ "20261110_130432.jpg": {
+  "holes": 2,
+  "area_mm2": 2445.0
+ }
+}
