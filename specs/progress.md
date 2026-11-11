@@ -153,3 +153,57 @@ New modules (kept out of `contour.py`, which stays the mask → outline step):
 3. Rails: with one good hook mounted, slide each rail of the block down onto it. Pick the smallest fit that slides freely and seats fully. It becomes `JointConfig.fit`.
 4. Also report: does the lip catch when pulling the block straight away from the board? Does anything feel weak?
 - Follow-up (2026-11-10): the board hangs only 12 mm in front of the wall. The hook reaches 8.0 mm behind the board's back face (7.95–8.05 for 1/8"–1/4" boards), and the mounting rotation never goes deeper, since it slides the arcs forward along themselves. Now enforced: `JointConfig.max_behind = 10` (geometry raises beyond it) and a test covering rest and mounting with the board model's wall at 12 mm. Coupon geometry unchanged.
+
+## M6 (core) — Assembly and export (2026-11-10)
+
+Built ahead of M7 because the M7 done criterion (upload → 3MF) needs it. Not done yet: the Bambu Studio check (see below).
+
+- `cad/assemble.py`: `assemble(holder, pegboard, joint)`.
+  - The back of the holder is filled down to the board over the whole footprint (5.75 mm = `standoff`), so it prints flat on its back. Leaving gaps between the rail bosses would have left the block overhanging.
+  - Rails go on the 1" grid (`hook_x_positions`), centred vertically on the footprint.
+  - Channels run out of the holder's bottom edge, so it slides onto hooks from above (tested by lowering it from 40 mm).
+  - Rails longer than the block stick out with their own roof.
+  - Returns the holder (mount frame = print orientation), hooks in place, one hook in print orientation, and hook positions.
+- `cad/export.py`:
+  - `print_parts` (holder + N hooks, or holder only); `arrange` (shelf packing on a 256 × 256 mm plate, raises `PlateError`).
+  - `write_3mf`: plain multi-object 3MF via build123d `Mesher`, one object per part.
+  - `write_stl_zip`: `holder.stl` + `hook_xN.stl`.
+  - `write_preview`: binary glTF of the assembled state in the mount frame (y up, like three.js), holder and hooks as separate coloured nodes.
+- `scripts/demo_pipeline.py <photo>`: photo → 3MF/zip/glb, about 12 s vision + 5 s CAD on the MacBook.
+- Open:
+  - Check that the 3MF opens in Bambu Studio as separate, correctly oriented objects and slices without supports (human check).
+  - Hook count follows the spec ("as many as fit"): an 87 mm wide holder gets 4 hooks, which may be more than wanted. A max-hooks setting is easy to add if so.
+
+## M7 — Backend API (2026-11-10)
+
+- `db.py`: stdlib sqlite3, one `projects` table (`step`, `status`, `error`, JSON columns `photo`/`paper`/`trace`/`mount`/`model`, timestamps), schema created on startup. Jobs left running by a restart are marked failed.
+- `api/auth.py`:
+  - `FLOGBOARD_PASSWORD` is required (the app refuses to start without it) and compared in constant time.
+  - Session cookie: signed (itsdangerous, random secret in `data/secret.key`, mode 0600), HTTP-only, SameSite=Lax, 7 days, `Secure` via `FLOGBOARD_SECURE_COOKIE=1`. The signing salt includes a password hash, so changing the password logs everyone out.
+  - 10 failed logins per 10 min per client → 429.
+  - Middleware: everything under `/api` except `/api/login` and `/api/health` → 401 without a valid cookie.
+- `api/projects.py` (service) and `api/routes_projects.py` (routes).
+  - Files live in `data/projects/<id>/`. Project ids are checked against `^[0-9a-f]{12}$` and file names against a whitelist (no path traversal).
+  - Upload hardening: streamed size limit (413), Pillow verify plus a format whitelist JPEG/MPO/PNG/WebP/HEIF (415), 50 MP limit. The photo is stored upright (EXIF) as `photo.jpg` with a thumbnail.
+  - Jobs: analysis in a 1-worker pool (memory-heavy model), CAD in a 2-worker pool. State goes to the DB and the UI polls `GET /api/projects/{id}`.
+  - Paper not found → `status=error` with guessed corners, so the user can fix them and `POST /analyze {corners}`.
+  - Going back invalidates later results: changing the trace or the mount deletes generated files, and the response says `"invalidated": ["model"]`.
+  - The model loads once, in a background thread at startup; `/api/health` reports `model_ready`.
+- Endpoints (all `/api/...`):
+  - `login`, `logout`, `session`, `health`
+  - `GET/POST projects`, `GET/PATCH/DELETE projects/{id}`
+  - `POST projects/{id}/photo`, `POST projects/{id}/analyze`, `GET projects/{id}/files/{photo.jpg|thumb.jpg|rectified.jpg|alpha.png}`
+  - `GET/PUT projects/{id}/trace`, `POST projects/{id}/trace/reset`; PUT takes `offset_mm`, `tolerance_mm` and an optional edited `polygon`, which is repaired server-side
+  - `GET projects/{id}/export.svg|export.png`
+  - `PUT projects/{id}/mount`; validated pocket/shapes params with spec ranges (depth 1–50, …)
+  - `POST projects/{id}/generate`, `GET projects/{id}/download/{3mf|zip}`, `GET projects/{id}/preview.glb`
+  - `GET hook.stl?hole_d&board_t&pitch`: standalone hook, cached per pegboard config
+- Run: `FLOGBOARD_PASSWORD=… uvicorn --factory flogboard.api.app:create_app`. Smoke-tested live: health, 401 without login, login, model ready ~4 s after start.
+- Tests (`tests/test_api.py`, `tests/test_assemble.py`):
+  - auth: 401s, cookie flags, forged cookie, cookie from another password, rate limit, no password → refuse to start;
+  - CRUD and path traversal;
+  - full pocket flow: upload, analysis, trace edits including repair, exports, mount, generate, 3MF with 1 + N objects, zip, glb, invalidation;
+  - shapes mode without hooks; validation errors; non-image, GIF, oversize and HEIC-with-rotation uploads; paper not found → manual corners; hook download;
+  - **real-model end-to-end upload → 3MF (slow, 25 s).**
+  - Fast API tests use a fake segmenter that returns the fixture outline.
+- Tests total: 178 passing (~2 min).

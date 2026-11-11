@@ -32,6 +32,7 @@ where = ["backend"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 markers = ["slow: runs the segmentation model (deselect with -m 'not slow')"]
+filterwarnings = ["ignore:Using `httpx` with `starlette.testclient`"]
 
 [tool.ruff]
 line-length = 120

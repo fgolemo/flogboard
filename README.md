@@ -47,6 +47,10 @@ python scripts/demo_hooks.py --out data/coupon
 ```
 
 ```bash
+python scripts/demo_pipeline.py tests/data/20261110_130222.jpg --out data/pipeline
+```
+
+```bash
 ruff check .
 ```
 
@@ -60,15 +64,26 @@ To update an existing env after dependency changes:
 conda env update -f environment.yml --prune
 ```
 
+## Running the server
+
+```bash
+FLOGBOARD_PASSWORD=dev uvicorn --factory flogboard.api.app:create_app --reload
+```
+
+API docs at http://127.0.0.1:8000/docs (log in first via `POST /api/login`). The segmentation model loads in the background at startup; `GET /api/health` shows when it is ready.
+
 ## Configuration
 
 | Variable | Default | Purpose |
 |---|---|---|
 | `FLOGBOARD_DATA_DIR` | `./data` | Projects, images, exports, SQLite DB |
-| `FLOGBOARD_PASSWORD` | unset | Shared login password |
+| `FLOGBOARD_PASSWORD` | unset (required) | Shared login password |
 | `FLOGBOARD_MODEL` | `birefnet-general-lite` | rembg segmentation model |
 | `FLOGBOARD_DEVICE` | `auto` | `auto` (CUDA if available, else CPU), `cuda`, `coreml`, `cpu` |
 | `FLOGBOARD_MODEL_DIR` | `~/.u2net` | Model weights cache (downloaded on first use, ~220 MB) |
+| `FLOGBOARD_MAX_UPLOAD_MB` | `25` | Photo upload limit |
+| `FLOGBOARD_SESSION_DAYS` | `7` | Login cookie lifetime |
+| `FLOGBOARD_SECURE_COOKIE` | `0` | Set to `1` behind HTTPS |
 
 ## Layout
 
