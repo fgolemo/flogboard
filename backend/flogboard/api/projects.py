@@ -255,7 +255,7 @@ class ProjectService:
                 holder = build_pocket_holder(sil, selection_from(m["selection"]), pocket_params(m))
             else:
                 holder = build_shapes_holder(shapes_from(m["shapes"]), shapes_params(m))
-            asm = assemble(holder, pb, jc, m.get("max_hooks", 2))
+            asm = assemble(holder, pb, jc, m.get("max_hooks", 2), tuple(m.get("hook_offset") or (0.0, 0.0)))
             include_hooks = m.get("include_hooks", True)
             parts = arrange(print_parts(asm, include_hooks))
             d = self.dir(pid)

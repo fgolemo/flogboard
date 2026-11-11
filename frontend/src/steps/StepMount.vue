@@ -50,6 +50,7 @@ const m = reactive({
   recess_drop: 3,
   include_hooks: true,
   max_hooks: 2,
+  hook_offset: [0, 0],
   ...JSON.parse(JSON.stringify(saved || {})),
   selection: saved?.selection || defaultSelection(),
   pegboard: { ...PEGBOARD, ...(saved?.pegboard || {}) },
@@ -194,7 +195,12 @@ function move(e) {
   if (!drag) return
   const p = stage.value.toSvg(e)
   const { kind, obj, orig, start } = drag
-  if (kind === 'move') {
+  if (kind === 'grid') {
+    // Move the hook grid: the drag vector in the mount frame (x right, y up), 0.5 mm steps.
+    const [lx, ly] = toLocal(p, start, rotation.value)
+    const half = (v) => Math.round(v * 2) / 2
+    m.hook_offset = [half(orig[0] + lx), half(orig[1] - ly)]
+  } else if (kind === 'move') {
     obj.cx = round(orig.cx + p[0] - start[0])
     obj.cy = round(orig.cy + p[1] - start[1])
   } else if (kind === 'resize') {
@@ -285,6 +291,22 @@ onBeforeUnmount(() => {
   if (saveTimer) saveNow().catch(() => {})
 })
 
+// While the server layout catches up with a moved hook grid, shift its rails and holes locally.
+const gridShift = computed(() => {
+  if (!layout.value?.hook_offset) return [0, 0]
+  const [dx, dy] = [m.hook_offset[0] - layout.value.hook_offset[0], m.hook_offset[1] - layout.value.hook_offset[1]]
+  return rot([dx, -dy], rotation.value)
+})
+
+function setHookY(where) {
+  if (layout.value) m.hook_offset = [m.hook_offset[0], layout.value.hook_presets[where]]
+}
+const hookPreset = computed(() => {
+  const p = layout.value?.hook_presets
+  if (!p) return null
+  return Object.keys(p).find((k) => Math.abs(p[k] - m.hook_offset[1]) < 0.01) || null
+})
+
 // Handle positions (photo frame), keeping a constant on-screen offset via px.
 const upTip = (px) => fromLocal([0, -(reach.value + 28 * px)], origin.value, rotation.value)
 const selCorner = (s, sx, sy) =>
@@ -324,20 +346,10 @@ const CORNERS = [
             :stroke-width="1.2 * px"
           />
 
-          <!-- Server layout: holder + rails, pocket, pegboard holes -->
+          <!-- Server layout: holder outline and pocket (the hook grid is drawn on top, further down) -->
           <g v-if="layout" class="layout" :class="{ stale: layout.stale }">
-            <path :d="polyPath(layout.outline)" class="holder" fill-rule="evenodd" :stroke-width="1.5 * px" />
-            <path :d="polyPath(layout.rails)" class="rail" :stroke-width="px" />
+            <path :d="polyPath(layout.footprint)" class="holder" fill-rule="evenodd" :stroke-width="1.5 * px" />
             <path v-if="pocket" :d="polyPath(layout.pocket)" class="pocket" fill-rule="evenodd" :stroke-width="px" />
-            <circle
-              v-for="(h, i) in layout.holes"
-              :key="i"
-              :cx="h[0]"
-              :cy="h[1]"
-              :r="layout.hole_r"
-              :class="h[2] ? 'hole used' : 'hole'"
-              :stroke-width="1.2 * px"
-            />
           </g>
 
           <!-- Pocket selection -->
@@ -471,6 +483,37 @@ const CORNERS = [
             </g>
           </g>
 
+          <!-- Hook grid: rails and pegboard holes, draggable as a whole -->
+          <g
+            v-if="layout"
+            class="grid"
+            :class="{ stale: layout.stale }"
+            :transform="`translate(${gridShift[0]} ${gridShift[1]})`"
+          >
+            <circle
+              v-for="(h, i) in layout.holes.filter((h) => !h[2])"
+              :key="'o' + i"
+              :cx="h[0]"
+              :cy="h[1]"
+              :r="layout.hole_r"
+              class="hole"
+              :stroke-width="1.2 * px"
+            />
+            <g class="grab" @pointerdown="begin($event, { kind: 'grid', obj: m.hook_offset })">
+              <title>Drag to move the hooks</title>
+              <path :d="polyPath(layout.rails)" class="rail" :stroke-width="1.2 * px" />
+              <circle
+                v-for="(h, i) in layout.holes.filter((h) => h[2])"
+                :key="'u' + i"
+                :cx="h[0]"
+                :cy="h[1]"
+                :r="layout.hole_r"
+                class="hole used"
+                :stroke-width="1.2 * px"
+              />
+            </g>
+          </g>
+
           <!-- Up on the pegboard: arrow + rotation handle -->
           <g v-if="valid" class="up">
             <line
@@ -499,6 +542,17 @@ const CORNERS = [
           </g>
         </template>
       </ZoomStage>
+      <ul class="legend" aria-label="Legend">
+        <li><span class="sw sw-tool" /> Tool outline</li>
+        <li v-if="pocket"><span class="sw sw-sel" /> Your selection</li>
+        <li v-else><span class="sw sw-sel" /> Your pegs</li>
+        <li><span class="sw sw-holder" /> Holder</li>
+        <li v-if="pocket"><span class="sw sw-pocket" /> Pocket</li>
+        <li><span class="sw sw-rail" /> Hook slots</li>
+        <li><span class="sw sw-hole used" /> Holes the hooks use</li>
+        <li><span class="sw sw-hole" /> Other pegboard holes</li>
+        <li><span class="sw sw-up">↑</span> Up on the pegboard</li>
+      </ul>
     </div>
 
     <aside class="side">
@@ -565,6 +619,31 @@ const CORNERS = [
           </label>
         </div>
 
+        <div class="field">
+          <label>Hooks</label>
+          <div class="row">
+            <div class="seg small-seg">
+              <button
+                v-for="w in ['top', 'middle', 'bottom']"
+                :key="w"
+                :class="{ on: hookPreset === w }"
+                :disabled="!layout"
+                @click="setHookY(w)"
+              >
+                {{ w[0].toUpperCase() + w.slice(1) }}
+              </button>
+            </div>
+            <button :disabled="m.hook_offset[0] === 0" title="Centre the hooks sideways" @click="m.hook_offset = [0, m.hook_offset[1]]">
+              ↔ Centre
+            </button>
+          </div>
+          <span class="muted small">
+            Drag the purple slots or green holes on the photo to move the hooks.
+            <template v-if="m.hook_offset[0] || (m.hook_offset[1] && !hookPreset)">
+              Moved {{ m.hook_offset[0] }} mm sideways, {{ m.hook_offset[1] }} mm up.
+            </template>
+          </span>
+        </div>
         <div class="grid2">
           <label class="check small"><input v-model="m.include_hooks" type="checkbox" /> Hooks in download</label>
           <label class="small">
@@ -615,43 +694,114 @@ const CORNERS = [
   padding: 8px;
   overflow: hidden;
 }
+.viewer {
+  --c-tool: #d63384;
+  --c-holder: #2a7fd4;
+  --c-rail: #9b59b6;
+  --c-hole: #1fa463;
+}
 .silhouette {
-  fill: rgb(217 105 43 / 18%);
-  stroke: var(--accent);
+  fill: rgb(214 51 132 / 14%);
+  stroke: var(--c-tool);
   pointer-events: none;
 }
 .silhouette.dim {
-  fill: rgb(255 255 255 / 12%);
-  stroke: rgb(255 255 255 / 60%);
+  fill: rgb(214 51 132 / 6%);
   stroke-dasharray: 2 1;
+  opacity: 0.7;
+}
+.layout,
+.grid {
+  transition: opacity 0.15s;
 }
 .layout {
   pointer-events: none;
-  transition: opacity 0.15s;
 }
 .layout.stale {
   opacity: 0.55;
 }
 .holder {
-  fill: rgb(42 127 212 / 18%);
-  stroke: #2a7fd4;
-}
-.rail {
-  fill: rgb(42 127 212 / 28%);
-  stroke: #2a7fd4;
+  fill: rgb(42 127 212 / 16%);
+  stroke: var(--c-holder);
 }
 .pocket {
-  fill: rgb(20 20 20 / 35%);
-  stroke: #2a7fd4;
-  stroke-dasharray: 1.5 1;
+  fill: rgb(20 20 20 / 38%);
+  stroke: rgb(20 20 20 / 70%);
+}
+.rail {
+  fill: rgb(155 89 182 / 35%);
+  stroke: var(--c-rail);
 }
 .hole {
-  fill: rgb(0 0 0 / 25%);
-  stroke: rgb(255 255 255 / 70%);
+  fill: rgb(0 0 0 / 18%);
+  stroke: rgb(120 120 120 / 80%);
+  pointer-events: none;
 }
 .hole.used {
-  fill: #2a7fd4;
+  fill: var(--c-hole);
   stroke: #fff;
+  pointer-events: auto;
+}
+.grab {
+  cursor: move;
+}
+.legend {
+  list-style: none;
+  margin: 8px 4px 2px;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.legend li {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.sw {
+  display: inline-block;
+  width: 14px;
+  height: 10px;
+  border-radius: 2px;
+  border: 1.5px solid;
+}
+.sw-tool {
+  border-color: var(--c-tool);
+  background: rgb(214 51 132 / 14%);
+}
+.sw-sel {
+  border-color: var(--accent);
+}
+.sw-holder {
+  border-color: var(--c-holder);
+  background: rgb(42 127 212 / 16%);
+}
+.sw-pocket {
+  border-color: var(--muted);
+  background: rgb(20 20 20 / 38%);
+}
+.sw-rail {
+  border-color: var(--c-rail);
+  background: rgb(155 89 182 / 35%);
+}
+.sw-hole {
+  width: 10px;
+  border-radius: 50%;
+  border-color: rgb(120 120 120 / 80%);
+  background: rgb(0 0 0 / 18%);
+}
+.sw-hole.used {
+  border-color: #fff;
+  background: var(--c-hole);
+}
+.sw-up {
+  border: 0;
+  width: auto;
+  height: auto;
+  color: var(--accent);
+  font-weight: 700;
 }
 .sel .body,
 .shapes .body {

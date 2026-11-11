@@ -99,7 +99,8 @@ onBeforeUnmount(() => clearTimeout(timer))
       <footer class="nav row">
         <button :disabled="!prev" @click="go(prev)">Back</button>
         <span class="spacer" />
-        <button class="primary" :disabled="!next || !available.includes(next) || isBusy(project)" @click="go(next)">
+        <router-link v-if="!next" to="/" class="button primary">Done</router-link>
+        <button v-else class="primary" :disabled="!available.includes(next) || isBusy(project)" @click="go(next)">
           Next
         </button>
       </footer>

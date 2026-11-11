@@ -209,6 +209,11 @@ def test_mount_layout(client):
     assert lay["outline"] and lay["pocket"] and not lay["warnings"]
     after = client.get(f"/api/projects/{pid}").json()
     assert after["mount"] is None and after["updated_at"] == before["updated_at"]  # no side effects
+    top = lay["hook_presets"]["top"]
+    moved = client.post(f"/api/projects/{pid}/mount/layout", json={**POCKET_MOUNT, "hook_offset": [0, top]}).json()
+    assert moved["hook_offset"] == [0, top] and not moved["warnings"]
+    bad = {**POCKET_MOUNT, "hook_offset": [0, 500]}
+    assert client.post(f"/api/projects/{pid}/mount/layout", json=bad).status_code == 422
     away = {**POCKET_MOUNT, "selection": {**POCKET_MOUNT["selection"], "cx": 20, "cy": 250}}
     assert client.post(f"/api/projects/{pid}/mount/layout", json=away).json()["warnings"]
 

@@ -71,3 +71,28 @@ def test_warnings_and_shapes_mode():
     assert lay["origin"] == [pytest.approx(104), pytest.approx(70)] and lay["outline"]
     with pytest.raises(HolderError):
         mount_layout({**shapes, "shapes": []})
+
+
+@pytest.mark.parametrize("preset", ["top", "bottom"])
+def test_hook_offset_presets_match_assembly(preset):
+    dy = mount_layout(MOUNT, TOOL)["hook_presets"][preset]
+    m = {**MOUNT, "hook_offset": [3.0, dy]}
+    lay = mount_layout(m, TOOL)
+    assert not lay["warnings"] and lay["hook_offset"] == [3.0, dy]
+    holder = build_pocket_holder(TOOL, selection_from(m["selection"]), pocket_params(m))
+    asm = assemble(holder, max_hooks=2, hook_offset=(3.0, dy))  # builds as one solid
+    s = m["selection"]
+    used = sorted((round(x, 1), round(y, 1)) for x, y, u in lay["holes"] if u)
+    expected = sorted(
+        (round(p[0], 1), round(p[1], 1))
+        for x, y in asm.hook_positions
+        for dyy in (0.0, -25.4)
+        for p in [from_mount_frame(Point(x, y + dyy), s["cx"], s["cy"], s["rotation_deg"]).coords[0]]
+    )
+    assert used == expected
+    # Flush: the rail edge is on the holder edge, so the outline is no taller than the holder.
+    assert lay["size_mm"][1] == pytest.approx(60, abs=0.05)
+
+
+def test_hook_offset_too_far_warns():
+    assert "too far" in mount_layout({**MOUNT, "hook_offset": [0, 60]}, TOOL)["warnings"][0]

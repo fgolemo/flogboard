@@ -11,7 +11,7 @@ from shapely import affinity
 from shapely.geometry import MultiPolygon, Point, Polygon
 from shapely.ops import unary_union
 
-from flogboard.cad.assemble import hook_layout
+from flogboard.cad.assemble import hook_layout, rail_span
 from flogboard.cad.holder import (
     CircleSelection,
     CircleShape,
@@ -105,8 +105,16 @@ def mount_layout(m: dict[str, Any], silhouette: Polygon | None = None) -> dict[s
         footprint = plate_outline(shapes, sp)
         thickness = so + sp.plate + sp.peg_length
 
-    xs, y_hole = hook_layout(footprint, pb, jc, m.get("max_hooks", DEFAULT_MAX_HOOKS))
+    offset = tuple(m.get("hook_offset") or (0.0, 0.0))
+    xs, y_hole = hook_layout(footprint, pb, jc, m.get("max_hooks", DEFAULT_MAX_HOOKS), offset)
     rails = [rail_outline(x, y_hole, pb, jc) for x in xs]
+    if any(r.intersection(footprint).area < 0.5 * r.area for r in rails):
+        warnings.append("The hooks are moved too far off the holder: keep the rails (purple) mostly on it.")
+    # Vertical offsets that put the rails flush with the top / centre / bottom of the holder.
+    r_lo, r_hi = rail_span(pb, jc)
+    _, fy0, _, fy1 = footprint.bounds
+    y_mid = (fy0 + fy1) / 2 - (r_lo + r_hi) / 2
+    presets = {"top": round(fy1 - r_hi - y_mid, 2), "middle": 0.0, "bottom": round(fy0 - r_lo - y_mid, 2)}
     outline = unary_union([footprint, *rails])
     x0, y0, x1, y1 = outline.bounds
 
@@ -133,6 +141,8 @@ def mount_layout(m: dict[str, Any], silhouette: Polygon | None = None) -> dict[s
         "origin": [round(cx, 2), round(cy, 2)],
         "rotation_deg": rot,
         "hook_count": len(xs),
+        "hook_offset": [round(offset[0], 2), round(offset[1], 2)],
+        "hook_presets": presets,
         "size_mm": [round(x1 - x0, 1), round(y1 - y0, 1), round(thickness, 1)],
         "warnings": warnings,
     }

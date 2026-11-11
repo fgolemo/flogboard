@@ -103,10 +103,13 @@ class MountIn(BaseModel):
     recess_drop: float = Field(3.0, ge=0.5, le=15)
     include_hooks: bool = True
     max_hooks: int = Field(2, ge=1, le=8)
+    hook_offset: tuple[float, float] = Field((0.0, 0.0), description="move the hook grid (mm, mount frame, y up)")
     pegboard: PegboardIn = PegboardIn()
 
     @model_validator(mode="after")
     def _mode(self):
+        if any(abs(v) > 250 for v in self.hook_offset):
+            raise ValueError("hook_offset must be within ±250 mm")
         if self.mode == "pocket" and self.selection is None:
             raise ValueError("pocket mode needs a selection")
         if self.mode == "shapes" and not self.shapes:

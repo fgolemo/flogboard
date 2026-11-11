@@ -290,3 +290,17 @@ Built ahead of M7 because the M7 done criterion (upload → 3MF) needs it. Not d
   - phone width: no horizontal scroll on Mount and Download; no console errors.
 - Not checked: opening the 3MF in Bambu Studio (human); touch gestures on a real phone.
 - Follow-up (2026-11-10): removed the chamfer on the pocket block's back edge. In the assembly the block sits on the rail base, so that chamfer left a 0.6 mm groove around the holder at the seam. Only the front edge is chamfered now; `test_no_groove_between_base_and_block` checks the section just above the seam is the full footprint.
+- Follow-up (2026-11-10), UI feedback:
+  - The last step shows **Done** (back to the project list) instead of a disabled Next.
+  - Mount overlay colours are now distinct, with a legend under the photo:
+    - tool outline magenta;
+    - your selection / pegs orange;
+    - holder blue;
+    - pocket dark;
+    - hook slots (rails) purple;
+    - holes the hooks use green; other holes grey.
+  - **Movable hook grid:**
+    - New mount setting `hook_offset` [dx, dy] (mm, mount frame, y up), relative to the default (centred sideways, rails centred vertically). It is passed through `hook_layout` / `assemble` / `_generate`.
+    - Drag the purple slots or green holes on the photo (0.5 mm steps; the overlay shifts locally until the server layout catches up). There are also Top / Middle / Bottom presets (from the layout's `hook_presets`: rails flush with the holder's top / centred / flush with its bottom) and a ↔ Centre button.
+    - The layout warns, and Generate is blocked, when a rail is less than half on the holder.
+  - Tests: presets match the assembled hook positions and keep the outline height; too-far warning; API validation. 189 pass. Verified in the browser: drag, Top + Centre, generate (upper hole moved up 24.6 mm, same outer size), Done → project list.
