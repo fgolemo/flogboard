@@ -201,6 +201,18 @@ def test_shapes_mode_without_hooks(client):
     assert zf.namelist() == ["holder.stl"]
 
 
+def test_mount_layout(client):
+    pid, _ = new_project(client)
+    before = client.get(f"/api/projects/{pid}").json()
+    lay = client.post(f"/api/projects/{pid}/mount/layout", json=POCKET_MOUNT).json()
+    assert lay["hook_count"] == 2 and sum(h[2] for h in lay["holes"]) == 4
+    assert lay["outline"] and lay["pocket"] and not lay["warnings"]
+    after = client.get(f"/api/projects/{pid}").json()
+    assert after["mount"] is None and after["updated_at"] == before["updated_at"]  # no side effects
+    away = {**POCKET_MOUNT, "selection": {**POCKET_MOUNT["selection"], "cx": 20, "cy": 250}}
+    assert client.post(f"/api/projects/{pid}/mount/layout", json=away).json()["warnings"]
+
+
 def test_bad_mount_input(client):
     pid, _ = new_project(client)
     bad = [

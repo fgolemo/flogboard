@@ -45,6 +45,20 @@ def _prism(poly, z0: float, z1: float) -> list[bd.Solid]:
     return [bd.Solid.extrude(f, bd.Vector(0, 0, z1 - z0)) for f in faces_from_shapely(poly, z0)]
 
 
+def hook_layout(
+    footprint, pb: PegboardConfig = DEFAULT_PB, jc: JointConfig = DEFAULT_JC, max_hooks: int | None = DEFAULT_MAX_HOOKS
+) -> tuple[list[float], float]:
+    """Where the hooks go for a holder footprint (mount frame): x of each hook and y of the upper hole.
+
+    Hooks are centred horizontally on the footprint and the rails vertically.
+    """
+    g = geometry(pb, jc)
+    fx0, fy0, fx1, fy1 = footprint.bounds
+    xs = [x + (fx0 + fx1) / 2 for x in hook_x_positions(fx1 - fx0, pb, jc, max_hooks)]
+    r_lo, r_hi = g.lip_bottom - jc.rail_below, g.tab_top + jc.roof
+    return xs, (fy0 + fy1) / 2 - (r_lo + r_hi) / 2
+
+
 def assemble(
     holder: Holder,
     pb: PegboardConfig = DEFAULT_PB,
@@ -53,12 +67,8 @@ def assemble(
 ) -> Assembly:
     g = geometry(pb, jc)
     so = standoff(jc)
-    fx0, fy0, fx1, fy1 = holder.footprint.bounds
-    xs = hook_x_positions(fx1 - fx0, pb, jc, max_hooks)
-    xs = [x + (fx0 + fx1) / 2 for x in xs]
-    # Centre the rails vertically on the footprint.
-    r_lo, r_hi = g.lip_bottom - jc.rail_below, g.tab_top + jc.roof
-    y_hole = (fy0 + fy1) / 2 - (r_lo + r_hi) / 2
+    _, fy0, _, _ = holder.footprint.bounds
+    xs, y_hole = hook_layout(holder.footprint, pb, jc, max_hooks)
     rails = [rail(x, y_hole, pb, jc) for x in xs]
 
     base = _prism(holder.footprint, 0, so + 0.01)  # overlap the block slightly for a clean union

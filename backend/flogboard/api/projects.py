@@ -30,17 +30,12 @@ from shapely.geometry import Polygon
 from flogboard.cad.assemble import assemble
 from flogboard.cad.export import arrange, print_parts, write_3mf, write_preview, write_stl_zip
 from flogboard.cad.holder import (
-    CircleSelection,
-    CircleShape,
     HolderError,
-    PocketParams,
-    RectSelection,
-    RectShape,
-    ShapesParams,
     build_pocket_holder,
     build_shapes_holder,
 )
 from flogboard.cad.hooks import JointConfig, PegboardConfig
+from flogboard.cad.layout import mount_layout, pocket_params, selection_from, shapes_from, shapes_params
 from flogboard.config import Settings
 from flogboard.db import Database
 from flogboard.vision.contour import DEFAULT_SIMPLIFY_MM, NoObjectError, Silhouette, trace_mask
@@ -227,6 +222,14 @@ class ProjectService:
         self.db.update(pid, mount=mount, model=None, step="mount", status=status, error=None)
         return {"mount": mount, "invalidated": ["model"] if invalidated else []}
 
+    def layout(self, pid: str, mount: dict[str, Any]) -> dict[str, Any]:
+        """Live 2D preview of a mount (no side effects)."""
+        sil = self.silhouette(pid).polygon if mount["mode"] == "pocket" else None
+        try:
+            return mount_layout(mount, sil)
+        except (HolderError, ValueError) as e:
+            raise UserError(str(e)) from e
+
     def start_generate(self, pid: str) -> None:
         project = self.db.get(pid)
         if not project["trace"]:
@@ -248,32 +251,10 @@ class ProjectService:
             pb = PegboardConfig(**m.get("pegboard", {}))
             jc = JointConfig()
             if m["mode"] == "pocket":
-                s = m["selection"]
-                if s["kind"] == "circle":
-                    sel = CircleSelection(s["cx"], s["cy"], s["r"], s.get("rotation_deg", 0.0))
-                else:
-                    sel = RectSelection(
-                        s["cx"], s["cy"], s["w"], s["h"], s.get("rotation_deg", 0.0), s.get("corner_radius", 3.0)
-                    )
-                params = PocketParams(
-                    depth=m["depth"],
-                    floor=m["floor"],
-                    clearance=m["clearance"],
-                    recess=m["recess"],
-                    recess_drop=m["recess_drop"],
-                )
-                holder = build_pocket_holder(self.silhouette(pid).polygon, sel, params)
+                sil = self.silhouette(pid).polygon
+                holder = build_pocket_holder(sil, selection_from(m["selection"]), pocket_params(m))
             else:
-                shapes = [
-                    CircleShape(s["cx"], s["cy"], s["r"])
-                    if s["kind"] == "circle"
-                    else RectShape(s["cx"], s["cy"], s["w"], s["h"], s.get("angle_deg", 0.0))
-                    for s in m["shapes"]
-                ]
-                holder = build_shapes_holder(
-                    shapes,
-                    ShapesParams(peg_length=m["depth"], plate=m["floor"], rotation_deg=m.get("rotation_deg", 0.0)),
-                )
+                holder = build_shapes_holder(shapes_from(m["shapes"]), shapes_params(m))
             asm = assemble(holder, pb, jc, m.get("max_hooks", 2))
             include_hooks = m.get("include_hooks", True)
             parts = arrange(print_parts(asm, include_hooks))

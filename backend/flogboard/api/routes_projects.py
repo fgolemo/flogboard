@@ -272,6 +272,11 @@ def router(svc: ProjectService) -> APIRouter:
         get(pid)
         return user_error(svc.set_mount, pid, body.model_dump())
 
+    @r.post("/projects/{pid}/mount/layout")
+    def mount_layout(pid: str, body: MountIn):
+        get(pid)
+        return user_error(svc.layout, pid, body.model_dump())
+
     @r.post("/projects/{pid}/generate", status_code=202)
     def generate(pid: str):
         get(pid)

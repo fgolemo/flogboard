@@ -276,14 +276,20 @@ def rail(x: float = 0.0, y: float = 0.0, pb: PegboardConfig = DEFAULT_PB, jc: Jo
     g = geometry(pb, jc)
     half = g.width / 2 + jc.fit
     bottom = g.lip_bottom - jc.rail_below
-    top = g.tab_top + jc.roof
-    outer = box(x - half - jc.wall, y + bottom, x + half + jc.wall, y + top)
+    outer = rail_outline(x, y, pb, jc)
     boss = _prism(outer, 0, g.standoff + jc.roof)
     # Channel A: spine + tab, open at the bottom of the rail (and a bit beyond, so the cut is clean).
     a_ = _prism(box(x - half, y + bottom - 1, x + half, y + g.lip_bottom), 0, g.standoff)
     # Channel B: tab only, from the lip up to where the holder rests on the tab.
     b_ = _prism(box(x - half, y + g.lip_bottom - 0.01, x + half, y + g.tab_top), g.lip_thick, g.standoff)
     return Rail(boss=boss, channel=[a_, b_], footprint=outer, x=x, y=y)
+
+
+def rail_outline(x: float = 0.0, y: float = 0.0, pb: PegboardConfig = DEFAULT_PB, jc: JointConfig = DEFAULT_JC):
+    """Outline of a rail's boss on the bed (mount frame), without building any solids."""
+    g = geometry(pb, jc)
+    half = g.width / 2 + jc.fit + jc.wall
+    return box(x - half, y + g.lip_bottom - jc.rail_below, x + half, y + g.tab_top + jc.roof)
 
 
 def _prism(poly: Polygon, z0: float, z1: float) -> bd.Solid:

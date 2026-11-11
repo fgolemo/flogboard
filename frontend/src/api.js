@@ -62,6 +62,7 @@ export const api = {
   resetTrace: (id) => request('POST', `/projects/${enc(id)}/trace/reset`),
 
   putMount: (id, mount) => request('PUT', `/projects/${enc(id)}/mount`, { json: mount }),
+  mountLayout: (id, mount) => request('POST', `/projects/${enc(id)}/mount/layout`, { json: mount }),
   generate: (id) => request('POST', `/projects/${enc(id)}/generate`),
 
   // Plain URLs (images, downloads); `v` busts the browser cache when the project changes.

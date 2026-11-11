@@ -250,3 +250,42 @@ Built ahead of M7 because the M7 done criterion (upload → 3MF) needs it. Not d
   - corner fix: moved the top-left corner, re-analysis with the real model used exactly those corners and re-traced;
   - phone width: no horizontal scroll.
 - Not checked: the paper-not-found auto-open path in the browser (API side covered by `test_api.py`); touch pinch on a real phone.
+
+## M10 — Mount designer and download (2026-11-10)
+
+- **Backend:** `cad/layout.py`:
+  - `mount_layout(mount, silhouette)` is a pure-shapely 2D preview (no OpenCascade; a few ms). It returns the following in photo-frame mm:
+    - holder + rail outline, footprint, rails, pocket opening;
+    - two rows of pegboard holes on the hooks' grid, flagged as used or not;
+    - origin, size W × H × D (D = standoff + floor + depth [+ drop + lip]), hook count;
+    - warnings: the selection misses the tool, or the tool fills the whole selection.
+  - Also contains the shared mount-dict → CAD-input helpers (`selection_from`, `shapes_from`, `pocket_params`, `shapes_params`, `from_mount_frame`). `_generate` now uses them.
+  - `assemble.hook_layout()` and `hooks.rail_outline()` were factored out so the preview and the CAD use the same placement.
+  - `POST /api/projects/{id}/mount/layout` (body = `MountIn`) has no side effects.
+  - Tests: `tests/test_layout.py` checks that the layout's used holes are exactly the assembled hooks' upper and lower holes at 30° rotation, and that the sizes match the CAD bounding box. There is also an API test. 185 tests pass.
+- **`StepMount.vue`:**
+  - Pocket / Pegs mode switch.
+  - Pocket mode: rectangle or circle with corner radius; drag to move; corner/rim handles resize symmetrically about the centre.
+  - Pegs mode: "+ Circle" / "+ Rectangle" then drag on the photo to draw (rectangles align with the mount's up direction). Select, move, resize, turn (rectangles), Delete. The outline is dimmed or hidden.
+  - "Up on the pegboard" arrow with a drag handle (1° steps, snaps to 15°), ±90° buttons and a slider.
+  - Settings:
+    - depth / peg length 1–50 mm;
+    - floor / back plate; clearance;
+    - recess + drop;
+    - hooks in download; max hooks;
+    - pegboard (collapsed).
+  - Live server layout overlay (debounced 120 ms, dimmed while stale), size, hook count and warnings. Warnings block Generate.
+  - Settings are saved debounced (700 ms), only on change, so opening the step doesn't discard an existing model. Controls are locked while generating.
+- **`StepDownload.vue` + `components/ModelPreview.vue`:**
+  - three.js 0.180, lazy-loaded (614 kB chunk; main bundle stays 142 kB).
+  - GLB from build123d is in metres with OCC's Z-up→Y-up root rotation; both are undone so the scene is in the mount frame.
+  - Shows a pegboard slab with holes on the hooks' grid, a board toggle, 3D/Front/Side views and orbit controls.
+  - Also: sizes, volume, hook note, 3MF and STL zip links, and how to hang it.
+- **Verified in the browser** (dev server, real backend):
+  - live layout and rotation handle; pegs mode: drew a circle and a rectangle, the back plate updated;
+  - generated in pegs mode → Download with 3D preview; side view shows the holder standing off the board;
+  - opened Mount again without changes (model kept), then switched to pocket and set depth 6 → toast "Later results were discarded…", model gone;
+  - regenerated: 87.6 × 70 × 13.8 mm, exactly the live layout's prediction;
+  - 3MF download 200, a valid zip (67 kB);
+  - phone width: no horizontal scroll on Mount and Download; no console errors.
+- Not checked: opening the 3MF in Bambu Studio (human); touch gestures on a real phone.
