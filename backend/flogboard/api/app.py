@@ -34,11 +34,17 @@ def create_app(settings: Settings | None = None, segmenter=None, warm_model: boo
 
         segmenter = Segmenter(settings.segmentation_model, settings.device, settings.model_dir)
     svc = ProjectService(settings, db, segmenter)
-    model_state = {"ready": False, "error": None}
+    model_state = {"ready": False, "error": None, "providers": None}
 
     def warm() -> None:
         try:
             _ = segmenter.session
+            providers = getattr(segmenter, "active_providers", None)
+            model_state["providers"] = providers
+            if settings.device == "cuda" and providers and "CUDAExecutionProvider" not in providers:
+                # ONNX Runtime silently falls back to the CPU when the CUDA libraries don't match; make it visible.
+                model_state["error"] = "CUDA was requested but the model runs on the CPU (see the server log)"
+                log.error(model_state["error"])
             model_state["ready"] = True
         except Exception as e:  # noqa: BLE001
             model_state["error"] = str(e)
@@ -70,6 +76,7 @@ def create_app(settings: Settings | None = None, segmenter=None, warm_model: boo
             "model": getattr(segmenter, "model_name", None),
             "model_ready": model_state["ready"],
             "model_error": model_state["error"],
+            "providers": model_state["providers"],  # e.g. ["CUDAExecutionProvider", "CPUExecutionProvider"]
         }
 
     dist = REPO_ROOT / "frontend" / "dist"

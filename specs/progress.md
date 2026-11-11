@@ -304,3 +304,34 @@ Built ahead of M7 because the M7 done criterion (upload → 3MF) needs it. Not d
     - Drag the purple slots or green holes on the photo (0.5 mm steps; the overlay shifts locally until the server layout catches up). There are also Top / Middle / Bottom presets (from the layout's `hook_presets`: rails flush with the holder's top / centred / flush with its bottom) and a ↔ Centre button.
     - The layout warns, and Generate is blocked, when a rail is less than half on the holder.
   - Tests: presets match the assembled hook positions and keep the outline height; too-far warning; API validation. 189 pass. Verified in the browser: drag, Top + Centre, generate (upper hole moved up 24.6 mm, same outer size), Done → project list.
+
+## M11 — Deployment (2026-11-10)
+
+- **Files:**
+  - `Dockerfile` (multi-stage):
+    - `node:22` builds the frontend;
+    - the app runs on `nvidia/cuda:13.0.2-cudnn-runtime-ubuntu24.04` (Python 3.12 venv), as uid 1000 with a healthcheck;
+    - the dependencies come from `pyproject.toml` with `onnxruntime-gpu` swapped in for `onnxruntime`, and versions are pinned to the Mac env in `docker/constraints.txt`.
+  - `docker-compose.yml`:
+    - GPU reservation;
+    - `./data:/data` and a named `models` volume for the weights;
+    - the password from `.env` (required);
+    - port `${FLOGBOARD_PORT:-8420}`.
+  - `.dockerignore`.
+  - README "Deployment" section.
+- **CUDA version:** `onnxruntime-gpu` 1.31 is built for **CUDA 13** (`libcublasLt.so.13`). On a CUDA 12.8 base, ONNX Runtime silently fell back to the CPU.
+  - `/api/health` now reports the active `providers`.
+  - With `FLOGBOARD_DEVICE=cuda` (the image default), a CPU fallback is shown as `model_error` and logged.
+- **CUDA provider options:** `arena_extend_strategy=kSameAsRequested` and `cudnn_conv_algo_search=HEURISTIC` brought analysis from 1.8 s to 1.3 s.
+  - GPU memory stays at ~6.4 GB; that is what BiRefNet-lite needs. With `FLOGBOARD_GPU_MEM_MB` caps of 2, 3 and 5 GB, inference runs out of memory, so the cap is optional and off by default (documented).
+- **Verified on flobuntu** (Ubuntu 24.04, Docker 29.5, driver 595, **RTX 2080 Ti 11 GB**, not the TITAN RTX the plan mentions):
+  - `docker compose up -d --build`: the image is 6.6 GB; the weights download once into the volume and are kept across restarts;
+  - health is `healthy` with providers `[CUDA, CPU]`;
+  - API end to end:
+    - login; 401 without the cookie;
+    - upload → analysis in 1.3 s (10–20 s on the Mac CPU);
+    - mount → generate in 2.2 s → a 3MF zip with a model;
+  - `/` serves the frontend, also from the Mac at `http://flobuntu:8420/`; `data/` files are owned by uid 1000.
+  - The test project was deleted afterwards.
+  - The deployment lives in `~/dev/flogboard` on flobuntu; its `.env` holds a random password (mode 600).
+- Not done: HTTPS / reverse proxy (set `FLOGBOARD_SECURE_COOKIE=1` behind one).

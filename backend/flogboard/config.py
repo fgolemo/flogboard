@@ -20,6 +20,8 @@ class Settings:
     device: str = field(default_factory=lambda: _env("FLOGBOARD_DEVICE", "auto"))
     # Model weights cache (rembg's U2NET_HOME).
     model_dir: Path = field(default_factory=lambda: Path(_env("FLOGBOARD_MODEL_DIR", "~/.u2net")).expanduser())
+    # Optional cap for ONNX Runtime's CUDA memory arena (MB); 0 = no cap.
+    gpu_mem_mb: float = field(default_factory=lambda: float(_env("FLOGBOARD_GPU_MEM_MB", "0")))
     max_upload_mb: float = field(default_factory=lambda: float(_env("FLOGBOARD_MAX_UPLOAD_MB", "25")))
     session_days: float = field(default_factory=lambda: float(_env("FLOGBOARD_SESSION_DAYS", "7")))
     # Set to 1 behind HTTPS so the session cookie is only sent over TLS.

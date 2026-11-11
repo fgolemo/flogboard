@@ -42,6 +42,19 @@ def select_providers(device: str = "auto") -> list[str]:
     return providers or ["CPUExecutionProvider"]
 
 
+def cuda_options() -> dict[str, str]:
+    """CUDA provider options that keep GPU memory modest (the GPU may be shared with other services).
+
+    The default arena grows in powers of two and cuDNN's exhaustive algorithm search allocates large workspaces;
+    together they held ~6 GB after one BiRefNet run. `FLOGBOARD_GPU_MEM_MB` optionally caps the arena.
+    """
+    opts = {"arena_extend_strategy": "kSameAsRequested", "cudnn_conv_algo_search": "HEURISTIC"}
+    limit = get_settings().gpu_mem_mb
+    if limit:
+        opts["gpu_mem_limit"] = str(int(limit * 1024 * 1024))
+    return opts
+
+
 DEFAULT_THRESHOLD = 0.8  # higher than 0.5 to drop the soft alpha BiRefNet gives cast shadows
 
 
@@ -84,7 +97,11 @@ class Segmenter:
                 # repeated runs were slightly faster and steadier in our measurements.
                 opts.enable_cpu_mem_arena = False
                 opts.enable_mem_pattern = False
-                self._session = new_session(self.model_name, sess_opts=opts, providers=select_providers(self.device))
+                providers = [
+                    ("CUDAExecutionProvider", cuda_options()) if p == "CUDAExecutionProvider" else p
+                    for p in select_providers(self.device)
+                ]
+                self._session = new_session(self.model_name, sess_opts=opts, providers=providers)
             return self._session
 
     @property

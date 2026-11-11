@@ -94,6 +94,25 @@ FLOGBOARD_PASSWORD=dev uvicorn --factory flogboard.api.app:create_app --reload
 
 API docs at http://127.0.0.1:8000/docs (log in first via `POST /api/login`). The segmentation model loads in the background at startup; `GET /api/health` shows when it is ready.
 
+## Deployment (Docker, NVIDIA GPU)
+
+Needs Docker with Compose and the NVIDIA Container Toolkit (`docker info` lists the `nvidia` runtime).
+
+```bash
+echo "FLOGBOARD_PASSWORD=change-me" > .env
+```
+
+```bash
+mkdir -p data && docker compose up -d --build
+```
+
+- Serves the app on port 8420 (`FLOGBOARD_PORT` in `.env` to change it). Single container: FastAPI with the built frontend, one uvicorn worker (jobs run in in-process thread pools).
+- `./data` holds projects and the SQLite database; create it before the first start so it belongs to you (the container runs as uid 1000).
+- Segmentation weights (~220 MB) go into the `models` volume on first start. `GET /api/health` shows `model_ready` and the ONNX Runtime `providers` (CUDA first when the GPU is used).
+- Update: sync or pull the code, then `docker compose up -d --build`. Logs: `docker compose logs -f`.
+- The image is CUDA 13.0 + cuDNN 9 (needs an NVIDIA driver ≥ 580) with `onnxruntime-gpu` (versions pinned in `docker/constraints.txt`). For another CUDA, build with `--build-arg CUDA_IMAGE=...`.
+- Behind an HTTPS reverse proxy, set `FLOGBOARD_SECURE_COOKIE=1`.
+
 ## Configuration
 
 | Variable | Default | Purpose |
@@ -103,6 +122,7 @@ API docs at http://127.0.0.1:8000/docs (log in first via `POST /api/login`). The
 | `FLOGBOARD_MODEL` | `birefnet-general-lite` | rembg segmentation model |
 | `FLOGBOARD_DEVICE` | `auto` | `auto` (CUDA if available, else CPU), `cuda`, `coreml`, `cpu` |
 | `FLOGBOARD_MODEL_DIR` | `~/.u2net` | Model weights cache (downloaded on first use, ~220 MB) |
+| `FLOGBOARD_GPU_MEM_MB` | `0` (no cap) | Cap for ONNX Runtime's CUDA memory arena. BiRefNet-lite needs ~6.4 GB; caps of 5 GB or less make analysis fail |
 | `FLOGBOARD_MAX_UPLOAD_MB` | `25` | Photo upload limit |
 | `FLOGBOARD_SESSION_DAYS` | `7` | Login cookie lifetime |
 | `FLOGBOARD_SECURE_COOKIE` | `0` | Set to `1` behind HTTPS |
@@ -114,5 +134,5 @@ backend/flogboard/  vision/ cad/ api/ db.py config.py
 frontend/           Vue 3 + Vite app (M8+)
 scripts/            standalone demos per component
 tests/              pytest, fixture photos in tests/data/
-docker/             deployment (M11)
+docker/             deployment: version constraints for the image (Dockerfile, docker-compose.yml at the root)
 ```

@@ -1,0 +1,13 @@
+# Versions the app is developed and tested with (Mac conda env); the image installs these.
+build123d==0.13.0
+fastapi==0.162.4
+numpy==2.5.4
+onnxruntime-gpu==1.31.1
+pillow==13.0.0
+pillow-heif==1.8.1
+rembg==2.0.87
+scikit-image==0.26.0
+shapely==2.2.0
+uvicorn==0.54.0
+opencv-python-headless==5.0.0.93
+cadquery-ocp-novtk==8.0.1.1.0

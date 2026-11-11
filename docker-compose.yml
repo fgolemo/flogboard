@@ -1,0 +1,28 @@
+# FlogBoard on a Linux box with an NVIDIA GPU (needs the NVIDIA Container Toolkit).
+#   echo 'FLOGBOARD_PASSWORD=...' > .env && mkdir -p data && docker compose up -d --build
+services:
+  flogboard:
+    build: .
+    image: flogboard:latest
+    container_name: flogboard
+    restart: unless-stopped
+    ports:
+      - "${FLOGBOARD_PORT:-8420}:8000"
+    environment:
+      FLOGBOARD_PASSWORD: ${FLOGBOARD_PASSWORD:?set FLOGBOARD_PASSWORD in .env}
+      FLOGBOARD_SECURE_COOKIE: ${FLOGBOARD_SECURE_COOKIE:-0} # 1 when served over HTTPS
+      FLOGBOARD_MODEL: ${FLOGBOARD_MODEL:-birefnet-general-lite}
+      FLOGBOARD_GPU_MEM_MB: ${FLOGBOARD_GPU_MEM_MB:-0} # cap the CUDA memory arena (0 = no cap)
+    volumes:
+      - ./data:/data # projects + SQLite database (owned by uid 1000)
+      - models:/models # segmentation weights, downloaded on first start
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+
+volumes:
+  models:
