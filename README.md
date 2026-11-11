@@ -64,6 +64,28 @@ To update an existing env after dependency changes:
 conda env update -f environment.yml --prune
 ```
 
+## Frontend
+
+```bash
+cd frontend && npm install
+```
+
+Development (Vite on :5173 proxies `/api` to the backend on :8000; run both):
+
+```bash
+FLOGBOARD_PASSWORD=dev uvicorn --factory flogboard.api.app:create_app --reload
+```
+
+```bash
+npm --prefix frontend run dev
+```
+
+Production: build once, then FastAPI serves `frontend/dist` at `/`:
+
+```bash
+npm --prefix frontend run build
+```
+
 ## Running the server
 
 ```bash

@@ -1,0 +1,24 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "api",
+      "runtimeExecutable": "/usr/bin/env",
+      "runtimeArgs": [
+        "FLOGBOARD_PASSWORD=dev",
+        "/Users/florian/miniconda3/envs/flogboard/bin/uvicorn",
+        "--factory",
+        "flogboard.api.app:create_app",
+        "--port",
+        "8000"
+      ],
+      "port": 8000
+    },
+    {
+      "name": "web",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["--prefix", "frontend", "run", "dev"],
+      "port": 5173
+    }
+  ]
+}

@@ -208,3 +208,27 @@ Built ahead of M7 because the M7 done criterion (upload → 3MF) needs it. Not d
   - Fast API tests use a fake segmenter that returns the fixture outline.
 - Tests total: 178 passing (~2 min).
 - Follow-up (2026-11-10): **max hooks** setting. `hook_x_positions(..., max_hooks=2)` and `assemble(..., max_hooks)`, API `mount.max_hooks` (1–8, default 2). Hooks stay 1" apart and centred; the width still caps the count. The default of 2 follows the spec's "two when width allows"; before this, an 87 mm holder got 4 hooks.
+
+## M8 — Frontend shell (2026-11-10)
+
+- `frontend/`: Vite 8 + Vue 3.5 + vue-router 5, plain CSS with tokens (light and dark mode via `prefers-color-scheme`), no UI framework. Production bundle is 108 kB JS (41 kB gzip).
+  - Hash routing (`#/projects/<id>`), so FastAPI's static mount needs no SPA fallback.
+  - Dev: Vite on :5173 proxies `/api` to uvicorn on :8000. Prod: `npm run build`, and `create_app` mounts `frontend/dist` at `/` when it exists.
+  - `src/api.js`: fetch wrapper (same-origin cookie). Any 401 sends you to the login page with `?next=`.
+  - Login page.
+  - Home: grid of project cards (thumbnail, name, status, last step, relative time, delete with confirm) and a new-project card (optional name + choose or drop a photo → create + upload → open wizard; HEIC accepted).
+  - Wizard (`ProjectView`): editable name; a step bar (Photo · Trace · Mount · Download) enabled by what exists; Back/Next; the step is saved to the server (PATCH), so a project reopens where it was left. Polls every 1.5 s while analysing or generating. A toast says when later results were discarded.
+  - Steps:
+    - Photo: photo with the detected paper quad, analysis progress and errors, replace / retry.
+    - Trace: read-only preview of the outline over the straightened sheet, plus SVG/PNG export.
+    - Mount: placeholder (M10).
+    - Download: links once a model exists.
+- `.claude/launch.json`: `api` (uvicorn, dev password `dev`) and `web` (Vite) for the in-app browser preview.
+- **Verified in the browser:**
+  - login (wrong/right), then upload of a fixture photo through the real file-input handler;
+  - real-model analysis → wizard moves to Trace with the outline overlaid;
+  - Next → Mount, full page reload → reopens at Mount; home after reload lists the project card with thumbnail and status;
+  - rename persists; phone width (375 px, light mode) has no horizontal scroll;
+  - FastAPI-served production build: a deep link redirects to login with `next`.
+  - Console: only the expected 401 from the session check before login.
+- Not covered by automated tests (no JS test runner yet); the API it uses is covered by `tests/test_api.py`.
