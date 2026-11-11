@@ -330,15 +330,22 @@ def _dimples(solid: bd.Solid, centres: list[tuple[float, float]], z_top: float, 
     return solid.cut(*cuts)
 
 
+# Second coupon (the first, 0.15-0.35 mm for both, was too loose everywhere). Negative peg clearance = the peg's
+# corners press into the hole slightly, which also covers boards whose holes are larger than nominal.
+COUPON_FITS = (0.10, 0.06, 0.03, 0.0, -0.03)
+COUPON_PEG_CLEARANCES = (0.10, 0.0, -0.10, -0.20, -0.30, -0.40, -0.50)
+
+
 def coupon(
-    fits: tuple[float, ...] = (0.15, 0.25, 0.35),
-    peg_clearances: tuple[float, ...] = (0.15, 0.25, 0.35),
+    fits: tuple[float, ...] = COUPON_FITS,
+    peg_clearances: tuple[float, ...] = COUPON_PEG_CLEARANCES,
     pb: PegboardConfig = DEFAULT_PB,
     jc: JointConfig = DEFAULT_JC,
     plate: float = 2.0,
 ) -> tuple[bd.Solid, list[bd.Solid]]:
-    """Test coupon: a small block with one rail per fit value (1, 2, 3 dimples on the front), and one hook per peg
-    clearance (1, 2, 3 dimples on the spine). Block in print orientation (back down), hooks lying on their side."""
+    """Test coupon: a block with one rail per fit value (1, 2, 3, ... dimples on the front, left to right), and one hook
+    per peg clearance (1, 2, 3, ... dimples on the spine). Block in print orientation (back down), hooks lying on
+    their side."""
     xs = [(i - (len(fits) - 1) / 2) * pb.pitch for i in range(len(fits))]
     rails = [rail(x, 0.0, pb, JointConfig(**{**jc.__dict__, "fit": f})) for x, f in zip(xs, fits, strict=True)]
     so = max(geometry(pb, JointConfig(**{**jc.__dict__, "fit": f})).standoff for f in fits)

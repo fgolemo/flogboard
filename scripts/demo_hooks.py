@@ -2,8 +2,11 @@
 
 Writes, into --out:
   hook.stl              one hook (default joint config), lying on its side as printed
-  coupon_block.stl      small block with three rails: fit 0.15 / 0.25 / 0.35 mm (1 / 2 / 3 dimples on the front)
-  coupon_hook_1..3.stl  hooks with peg clearance 0.15 / 0.25 / 0.35 mm (1 / 2 / 3 dimples on the spine)
+  coupon_block.stl      block with five rails, fit per side 0.10 / 0.06 / 0.03 / 0.00 / -0.03 mm
+                        (1-5 dimples on the front, left to right as printed)
+  coupon_hook_1..7.stl  hooks with peg clearance 0.10 / 0.00 / -0.10 / ... / -0.50 mm (1-7 dimples on the spine);
+                        negative = the peg's corners press into a nominal 6.35 mm hole
+  coupon.txt            what each dimple count means
   coupon_plate.stl      everything above arranged on one plate (use "split to objects" in the slicer)
   mounting.png          side view: how the hook goes into the board (rotation about the arc centre C)
 
@@ -13,6 +16,7 @@ Usage:
 """
 
 import argparse
+import math
 from pathlib import Path
 
 import build123d as bd
@@ -22,6 +26,8 @@ from shapely import affinity
 from shapely.geometry import box
 
 from flogboard.cad.hooks import (
+    COUPON_FITS,
+    COUPON_PEG_CLEARANCES,
     JointConfig,
     PegboardConfig,
     board_profile,
@@ -93,6 +99,13 @@ def main() -> None:
         placed = h.translate((bb.min.X + (i - 1) * (hb.size.X + 6) - hb.min.X, y - hb.min.Y, -hb.min.Z))
         parts.append(placed)
     stl(bd.Compound(parts), "coupon_plate.stl")
+    lines = ["Rails (dimples on the block's front, left to right as printed): fit per side"]
+    lines += [f"  {i} dimple(s): {f:+.2f} mm" for i, f in enumerate(COUPON_FITS, 1)]
+    lines += ["Hooks (dimples on the spine): peg clearance -> snug in a hole of"]
+    for i, pc in enumerate(COUPON_PEG_CLEARANCES, 1):
+        gi = geometry(pb, JointConfig(**{**jc.__dict__, "peg_clearance": pc}))
+        lines.append(f"  {i} dimple(s): {pc:+.2f} mm -> {2 * math.hypot(gi.width / 2, gi.band / 2):.2f} mm")
+    (args.out / "coupon.txt").write_text("\n".join(lines) + "\n")
     plot_mounting(pb, jc, args.out / "mounting.png", args.show)
     for f in sorted(args.out.iterdir()):
         print(f"wrote {f} ({f.stat().st_size / 1024:.0f} KB)")

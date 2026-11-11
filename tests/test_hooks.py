@@ -5,6 +5,7 @@ import pytest
 
 from flogboard.cad.holder import overhang_report
 from flogboard.cad.hooks import (
+    COUPON_PEG_CLEARANCES,
     JointConfig,
     PegboardConfig,
     coupon,
@@ -150,9 +151,9 @@ def test_coupon():
     assert block.is_valid and len(block.solids()) == 1
     assert is_watertight(to_mesh(block)[1])
     assert overhang_report(block)["span"] < 10
-    assert len(hooks) == 3
+    assert len(hooks) == len(COUPON_PEG_CLEARANCES)
     vols = [h.volume for h in hooks]
-    assert vols[0] > vols[1] > vols[2]  # larger peg clearance -> thinner pegs
+    assert vols == sorted(vols)  # smaller (more negative) peg clearance -> thicker pegs
     for h in hooks:
         assert h.is_valid and overhang_report(h)["area"] == 0
 

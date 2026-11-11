@@ -335,3 +335,9 @@ Built ahead of M7 because the M7 done criterion (upload → 3MF) needs it. Not d
   - The test project was deleted afterwards.
   - The deployment lives in `~/dev/flogboard` on flobuntu; its `.env` holds a random password (mode 600).
 - Not done: HTTPS / reverse proxy (set `FLOGBOARD_SECURE_COOKIE=1` behind one).
+- Follow-up (2026-11-11), **coupon v2**:
+  - First print: every option was too loose. Even 0.15 mm peg clearance wobbled in the holes, and the 0.15–0.35 mm rail fits were far too wide.
+  - New `COUPON_FITS` = 0.10 / 0.06 / 0.03 / 0.00 / −0.03 mm (5 rails).
+  - New `COUPON_PEG_CLEARANCES` = 0.10 … −0.50 mm in 0.1 steps (7 hooks). Negative means the peg's corners reach past a nominal 6.35 mm hole: −0.50 is snug in a 7.13 mm hole, which covers 0.28" holes.
+  - `demo_hooks.py` writes `coupon.txt` mapping dimple counts to values. The plate is 167 × 71 mm.
+  - `JointConfig` defaults (0.2 / 0.25) are unchanged until the v2 results are in.
