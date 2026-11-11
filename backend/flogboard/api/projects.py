@@ -274,7 +274,7 @@ class ProjectService:
                     shapes,
                     ShapesParams(peg_length=m["depth"], plate=m["floor"], rotation_deg=m.get("rotation_deg", 0.0)),
                 )
-            asm = assemble(holder, pb, jc)
+            asm = assemble(holder, pb, jc, m.get("max_hooks", 2))
             include_hooks = m.get("include_hooks", True)
             parts = arrange(print_parts(asm, include_hooks))
             d = self.dir(pid)

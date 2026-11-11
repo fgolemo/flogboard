@@ -134,7 +134,7 @@ def test_rail_printable():
     [(12, 1), (30, 1), (rail_width() + 25.4, 2), (60, 2), (rail_width() + 2 * 25.4, 3), (120, 5)],
 )
 def test_hook_layout(width, count):
-    xs = hook_x_positions(width)
+    xs = hook_x_positions(width, max_hooks=None)
     assert len(xs) == count
     assert sum(xs) == pytest.approx(0)  # centred
     assert all(b - a == pytest.approx(25.4) for a, b in zip(xs, xs[1:], strict=False))
@@ -173,3 +173,10 @@ def test_material_behind_board_stays_clear_of_wall(pb):
 def test_too_deep_hook_is_rejected():
     with pytest.raises(ValueError, match="behind the board"):
         geometry(PegboardConfig(), JointConfig(arc_behind=11))
+
+
+def test_hook_layout_respects_max_hooks():
+    assert len(hook_x_positions(120)) == 2  # default limit
+    assert hook_x_positions(120, max_hooks=3) == pytest.approx([-25.4, 0, 25.4])
+    assert hook_x_positions(120, max_hooks=1) == [0.0]
+    assert len(hook_x_positions(30, max_hooks=4)) == 1  # the width still caps it

@@ -94,7 +94,7 @@ def test_exports(sil, tmp_path):
 
     objects = bd.Mesher().read(str(write_3mf(tmp_path / "m.3mf", parts)))
     assert len(objects) == 1 + asm.hook_count
-    assert zipfile.ZipFile(write_stl_zip(tmp_path / "m.zip", parts)).namelist() == ["holder.stl", "hook_x4.stl"]
+    assert zipfile.ZipFile(write_stl_zip(tmp_path / "m.zip", parts)).namelist() == ["holder.stl", "hook_x2.stl"]
     assert write_preview(tmp_path / "p.glb", asm).read_bytes()[:4] == b"glTF"
     assert [p.name for p in arrange(print_parts(asm, include_hooks=False))] == ["holder"]
 

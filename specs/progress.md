@@ -207,3 +207,4 @@ Built ahead of M7 because the M7 done criterion (upload → 3MF) needs it. Not d
   - **real-model end-to-end upload → 3MF (slow, 25 s).**
   - Fast API tests use a fake segmenter that returns the fixture outline.
 - Tests total: 178 passing (~2 min).
+- Follow-up (2026-11-10): **max hooks** setting. `hook_x_positions(..., max_hooks=2)` and `assemble(..., max_hooks)`, API `mount.max_hooks` (1–8, default 2). Hooks stay 1" apart and centred; the width still caps the count. The default of 2 follows the spec's "two when width allows"; before this, an 87 mm holder got 4 hooks.

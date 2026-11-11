@@ -102,6 +102,7 @@ class MountIn(BaseModel):
     recess: bool = False
     recess_drop: float = Field(3.0, ge=0.5, le=15)
     include_hooks: bool = True
+    max_hooks: int = Field(2, ge=1, le=8)
     pegboard: PegboardIn = PegboardIn()
 
     @model_validator(mode="after")

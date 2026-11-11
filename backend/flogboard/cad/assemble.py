@@ -14,6 +14,7 @@ from shapely.geometry import box
 from flogboard.cad.holder import Holder, HolderError, faces_from_shapely
 from flogboard.cad.hooks import (
     DEFAULT_JC,
+    DEFAULT_MAX_HOOKS,
     DEFAULT_PB,
     JointConfig,
     PegboardConfig,
@@ -44,11 +45,16 @@ def _prism(poly, z0: float, z1: float) -> list[bd.Solid]:
     return [bd.Solid.extrude(f, bd.Vector(0, 0, z1 - z0)) for f in faces_from_shapely(poly, z0)]
 
 
-def assemble(holder: Holder, pb: PegboardConfig = DEFAULT_PB, jc: JointConfig = DEFAULT_JC) -> Assembly:
+def assemble(
+    holder: Holder,
+    pb: PegboardConfig = DEFAULT_PB,
+    jc: JointConfig = DEFAULT_JC,
+    max_hooks: int | None = DEFAULT_MAX_HOOKS,
+) -> Assembly:
     g = geometry(pb, jc)
     so = standoff(jc)
     fx0, fy0, fx1, fy1 = holder.footprint.bounds
-    xs = hook_x_positions(fx1 - fx0, pb, jc)
+    xs = hook_x_positions(fx1 - fx0, pb, jc, max_hooks)
     xs = [x + (fx0 + fx1) / 2 for x in xs]
     # Centre the rails vertically on the footprint.
     r_lo, r_hi = g.lip_bottom - jc.rail_below, g.tab_top + jc.roof

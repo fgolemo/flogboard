@@ -299,3 +299,12 @@ def test_end_to_end_real_model(tmp_path):
         path = tmp_path / "out.3mf"
         path.write_bytes(c.get(f"/api/projects/{pid}/download/3mf").content)
         assert len(bd.Mesher().read(str(path))) == 1 + p["model"]["hooks"]
+
+
+def test_max_hooks_setting(client):
+    pid, _ = new_project(client)
+    for n in (1, 3):
+        client.put(f"/api/projects/{pid}/mount", json={**POCKET_MOUNT, "max_hooks": n}).raise_for_status()
+        client.post(f"/api/projects/{pid}/generate")
+        assert wait(client, pid)["model"]["hooks"] == n
+    assert client.put(f"/api/projects/{pid}/mount", json={**POCKET_MOUNT, "max_hooks": 0}).status_code == 422

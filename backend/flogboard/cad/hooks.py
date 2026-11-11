@@ -295,12 +295,22 @@ def rail_width(jc: JointConfig = DEFAULT_JC, pb: PegboardConfig = DEFAULT_PB) ->
     return geometry(pb, jc).width + 2 * jc.fit + 2 * jc.wall
 
 
-def hook_x_positions(holder_width: float, pb: PegboardConfig = DEFAULT_PB, jc: JointConfig = DEFAULT_JC) -> list[float]:
+DEFAULT_MAX_HOOKS = 2
+
+
+def hook_x_positions(
+    holder_width: float,
+    pb: PegboardConfig = DEFAULT_PB,
+    jc: JointConfig = DEFAULT_JC,
+    max_hooks: int | None = DEFAULT_MAX_HOOKS,
+) -> list[float]:
     """x positions of the hooks, centred on the holder, on the pegboard's grid.
 
-    As many as fit inside the holder width (at least one).
+    As many as fit inside the holder width (at least one), but no more than `max_hooks` (None: no limit).
     """
     n = max(1, int((holder_width - rail_width(jc, pb) + 1e-6) // pb.pitch) + 1)
+    if max_hooks is not None:
+        n = min(n, max(1, max_hooks))
     return [(i - (n - 1) / 2) * pb.pitch for i in range(n)]
 
 
