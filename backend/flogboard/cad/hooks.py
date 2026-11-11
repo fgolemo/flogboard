@@ -68,14 +68,19 @@ class PegboardConfig:
 @dataclass(frozen=True)
 class JointConfig:
     width: float = 4.2  # hook width (x)
-    peg_clearance: float = 0.2  # between peg and the effective slot, per side (calibrated by the test coupon)
+    # Between peg and the effective slot, per side. Negative: the peg corners press into the hole. Coupon v2: -0.3
+    # was good but wobbled in some holes, -0.4 snug with some friction (board holes measured ~6.63 mm).
+    peg_clearance: float = -0.35
     arc_centre: float = 16.0  # height of the arc centre C above the upper hole
     arc_behind: float = 7.0  # upper arc reaches this far behind the board (centre line)
     lower_behind: float = 1.0  # lower arc reaches this far behind the board
     max_behind: float = 10.0  # hard limit for material behind the board (wall gap is 12 mm)
-    fit: float = 0.25  # slide clearance per side between hook and rail channel (calibrated by the test coupon)
+    fit: float = 0.0  # sideways (x) clearance per side between hook and rail channel; coupon v2: 0.0 grips right
+    # Clearance in z: in front of the spine (channel depth) and between lip and tab. The lip is the holder's first
+    # layers (printed on its back), so it needs more than the sides; coupon v2: 0.0 jammed, 0.03 went in but stiff.
+    depth_fit: float = 0.08
     spine: float = 5.5  # spine thickness (z)
-    tab: float = 3.0  # tab thickness (z); the lip behind it is spine - tab - fit thick
+    tab: float = 3.0  # tab thickness (z); the lip behind it is spine - tab - depth_fit thick
     tab_len: float = 8.0  # tab height above the spine top (y)
     lip_gap: float = 1.2  # vertical gap between spine top and the lip's lower edge
     wall: float = 2.5  # rail side walls (x)
@@ -140,13 +145,13 @@ def geometry(pb: PegboardConfig = DEFAULT_PB, jc: JointConfig = DEFAULT_JC) -> H
         spine_top=spine_top,
         tab_top=tab_top,
         lip_bottom=spine_top + jc.lip_gap,
-        standoff=jc.spine + jc.fit,
-        lip_thick=jc.spine - jc.tab - jc.fit,
+        standoff=jc.spine + jc.depth_fit,
+        lip_thick=jc.spine - jc.tab - jc.depth_fit,
     )
 
 
 def standoff(jc: JointConfig = DEFAULT_JC) -> float:
-    return jc.spine + jc.fit
+    return jc.spine + jc.depth_fit
 
 
 # ---------------------------------------------------------------------------
@@ -347,8 +352,9 @@ def coupon(
     per peg clearance (1, 2, 3, ... dimples on the spine). Block in print orientation (back down), hooks lying on
     their side."""
     xs = [(i - (len(fits) - 1) / 2) * pb.pitch for i in range(len(fits))]
-    rails = [rail(x, 0.0, pb, JointConfig(**{**jc.__dict__, "fit": f})) for x, f in zip(xs, fits, strict=True)]
-    so = max(geometry(pb, JointConfig(**{**jc.__dict__, "fit": f})).standoff for f in fits)
+    cfgs = [JointConfig(**{**jc.__dict__, "fit": f, "depth_fit": f}) for f in fits]  # coupon v2: same fit in x and z
+    rails = [rail(x, 0.0, pb, c) for x, c in zip(xs, cfgs, strict=True)]
+    so = max(geometry(pb, c).standoff for c in cfgs)
     x0 = min(r.footprint.bounds[0] for r in rails) - 3
     x1 = max(r.footprint.bounds[2] for r in rails) + 3
     y0 = min(r.footprint.bounds[1] for r in rails)

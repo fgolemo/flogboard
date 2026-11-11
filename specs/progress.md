@@ -341,3 +341,8 @@ Built ahead of M7 because the M7 done criterion (upload → 3MF) needs it. Not d
   - New `COUPON_PEG_CLEARANCES` = 0.10 … −0.50 mm in 0.1 steps (7 hooks). Negative means the peg's corners reach past a nominal 6.35 mm hole: −0.50 is snug in a 7.13 mm hole, which covers 0.28" holes.
   - `demo_hooks.py` writes `coupon.txt` mapping dimple counts to values. The plate is 167 × 71 mm.
   - `JointConfig` defaults (0.2 / 0.25) are unchanged until the v2 results are in.
+- Follow-up (2026-11-11), **coupon v2 results → new defaults**:
+  - Board holes measure ~6.63 mm. Hook 6 (−0.40) snug with some friction, hook 5 (−0.30) good but wobbles in some holes → `peg_clearance = −0.35`.
+  - Rail 4 (0.00) grips the sides right but the lip would not go in; rail 3 (0.03) lip fine but stiff. The lip is the holder's first layers (it prints on its back), so the z clearance needs more than x.
+  - `JointConfig.fit` is now sideways only (0.0). New `depth_fit` (0.08) sets the channel depth (standoff) and the lip-to-tab gap. The coupon still varies both together, as printed.
+  - Kinematic mounting tests use a loose config (peg clearance +0.05): the default is a slight press fit by design.

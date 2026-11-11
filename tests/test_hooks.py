@@ -42,16 +42,24 @@ def volume(shape) -> float:
 
 @pytest.mark.parametrize("pb", BOARDS.values(), ids=BOARDS.keys())
 def test_peg_cross_section_fits_round_hole(pb):
+    # Zero clearance: the corners of the square-ish peg cross-section touch the nominal hole.
+    g0 = geometry(pb, JointConfig(peg_clearance=0.0))
+    assert math.hypot(g0.width / 2, g0.band / 2) == pytest.approx(pb.hole_d / 2)
+    # Default (negative, calibrated for real boards whose holes run large): corners reach a little past the nominal
+    # hole, never by more than 0.6 mm in diameter.
     g = geometry(pb)
-    # Corner of the square-ish peg cross-section stays inside the hole with clearance.
-    corner = math.hypot(g.width / 2, g.band / 2)
-    assert corner < pb.hole_d / 2 - 0.1
-    assert g.band == pytest.approx(g.slot - 0.4)
+    assert g.band == pytest.approx(g.slot - 2 * JointConfig().peg_clearance)
+    assert pb.hole_d < 2 * math.hypot(g.width / 2, g.band / 2) < pb.hole_d + 0.6
+
+
+# The calibrated default peg clearance is negative (a slight press fit that the plastic absorbs), so the pure
+# kinematics of mounting are checked with a small positive clearance.
+LOOSE = JointConfig(peg_clearance=0.05)
 
 
 @pytest.mark.parametrize("pb", BOARDS.values(), ids=BOARDS.keys())
 def test_hook_mounts_by_rotation_about_arc_centre(pb):
-    r = removal_check(pb)
+    r = removal_check(pb, LOOSE)
     assert r["max_overlap_mm2"] == 0
     assert r["out_at_deg"] is not None and r["out_at_deg"] < 70
 
@@ -63,8 +71,8 @@ def test_hook_cannot_be_pulled_straight_out(pb):
 
 def test_mounting_in_3d_with_round_holes():
     pb = PegboardConfig()
-    g = geometry(pb)
-    hook = hook_solid(pb, mount=True)
+    g = geometry(pb, LOOSE)
+    hook = hook_solid(pb, LOOSE, mount=True)
     board = bd.Solid.make_box(60, 80, pb.board_t).translate((-30, -50, -pb.board_t))
     board = board.cut(*[bd.Solid.make_cylinder(pb.hole_d / 2, 20).translate((0, y, -10)) for y in (0, -pb.pitch)])
     zc, yc = g.centre
@@ -103,14 +111,16 @@ def rail_and_hook():
     return r.boss.cut(*r.channel), hook_solid(mount=True)
 
 
+_JC = JointConfig()
+
+
 @pytest.mark.parametrize(
     "move,captured",
     [
         ((0, 0, 0), False),  # resting position
-        ((0, 0, 0.2), False),  # play below the fit
-        ((0, 0, 0.4), True),  # pulled away from the board: lip hits the tab
-        ((0.2, 0, 0), False),
-        ((0.4, 0, 0), True),  # sideways: channel walls
+        ((0, 0, _JC.depth_fit - 0.02), False),  # play below the fit
+        ((0, 0, _JC.depth_fit + 0.2), True),  # pulled away from the board: lip hits the tab
+        ((_JC.fit + 0.2, 0, 0), True),  # sideways: channel walls
         ((0, 1.0, 0), False),  # lifting is free
         ((0, 9.5, 3.0), False),  # lifted past the tab, it comes off
     ],
@@ -132,7 +142,7 @@ def test_rail_printable():
 
 @pytest.mark.parametrize(
     "width,count",
-    [(12, 1), (30, 1), (rail_width() + 25.4, 2), (60, 2), (rail_width() + 2 * 25.4, 3), (120, 5)],
+    [(12, 1), (30, 1), (rail_width() + 25.4, 2), (59, 2), (rail_width() + 2 * 25.4, 3), (120, 5)],
 )
 def test_hook_layout(width, count):
     xs = hook_x_positions(width, max_hooks=None)
