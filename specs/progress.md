@@ -232,3 +232,21 @@ Built ahead of M7 because the M7 done criterion (upload → 3MF) needs it. Not d
   - FastAPI-served production build: a deep link redirects to login with `next`.
   - Console: only the expected 401 from the session check before login.
 - Not covered by automated tests (no JS test runner yet); the API it uses is covered by `tests/test_api.py`.
+
+## M9 — Trace editor (2026-11-10)
+
+- **Plain SVG instead of Konva** (deviation from the plan): a few hundred handles render and drag fine, coordinates stay in sheet mm, and no extra dependency. Shared `components/ZoomStage.vue`: wheel/trackpad-pinch zoom about the cursor, drag to pan, two-finger pinch on touch, −/%/+ buttons (% = fit). Slot props `px` (units per screen pixel, keeps handles a constant size) and `toSvg(event)`.
+- `steps/StepTrace.vue`:
+  - drag points; double-click the outline to insert a point on the nearest segment; select + Delete/Backspace (or the button) to delete; deleting a hole's third-last point removes the hole; "Remove hole" button;
+  - grow/shrink slider (−5…+5 mm, live value) and simplify slider (0–3 mm), debounced 250 ms; both re-derive from the traced original on the server, so they replace hand edits (a note says so when the outline is edited);
+  - undo (⌘Z / Ctrl+Z, 100 steps, in memory) covering point edits, sliders and reset; Reset back to the outline as traced;
+  - the traced original is shown dashed (toggle); SVG/PNG export links.
+  - Every edit is PUT immediately (saves are serialised); the server repairs invalid outlines and the editor takes its result.
+- `steps/StepPhoto.vue`: "Fix paper corners" mode with four draggable corner handles on the zoomable photo → `POST /analyze {corners}` re-rectifies and re-traces. Opens automatically when the paper was not found. The submitted corners stay visible while it re-analyses.
+- **Verified in the browser** (Vite dev, real backend):
+  - zoom, drag a point, insert by double-click, delete by key; after a full reload the outline is unchanged and `edited` is true;
+  - exported SVG (`frame=sheet`) has the same 94 points as the saved outline (max deviation 0.0006 mm, rounding);
+  - three slider steps produce one save (offset 1.5 mm); Undo restores the hand-edited outline;
+  - corner fix: moved the top-left corner, re-analysis with the real model used exactly those corners and re-traced;
+  - phone width: no horizontal scroll.
+- Not checked: the paper-not-found auto-open path in the browser (API side covered by `test_api.py`); touch pinch on a real phone.
