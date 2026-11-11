@@ -8,7 +8,9 @@ from flogboard.cad.hooks import (
     JointConfig,
     PegboardConfig,
     coupon,
+    depth_behind,
     geometry,
+    hook_profile,
     hook_solid,
     hook_x_positions,
     pull_out_blocked,
@@ -153,3 +155,21 @@ def test_coupon():
     assert vols[0] > vols[1] > vols[2]  # larger peg clearance -> thinner pegs
     for h in hooks:
         assert h.is_valid and overhang_report(h)["area"] == 0
+
+
+@pytest.mark.parametrize("pb", BOARDS.values(), ids=BOARDS.keys())
+def test_material_behind_board_stays_clear_of_wall(pb):
+    """The board hangs 12 mm in front of the wall; keep at least 2 mm margin, at rest and while mounting."""
+    from shapely import affinity
+
+    assert depth_behind(pb) <= 10.0
+    g = geometry(pb)
+    prof = hook_profile(pb)
+    for a in range(0, 60, 2):
+        moved = affinity.rotate(prof, a, origin=g.centre)
+        assert -(moved.bounds[0] + pb.board_t) <= 10.0, a
+
+
+def test_too_deep_hook_is_rejected():
+    with pytest.raises(ValueError, match="behind the board"):
+        geometry(PegboardConfig(), JointConfig(arc_behind=11))

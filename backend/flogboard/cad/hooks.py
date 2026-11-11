@@ -72,6 +72,7 @@ class JointConfig:
     arc_centre: float = 16.0  # height of the arc centre C above the upper hole
     arc_behind: float = 7.0  # upper arc reaches this far behind the board (centre line)
     lower_behind: float = 1.0  # lower arc reaches this far behind the board
+    max_behind: float = 10.0  # hard limit for material behind the board (wall gap is 12 mm)
     fit: float = 0.25  # slide clearance per side between hook and rail channel (calibrated by the test coupon)
     spine: float = 5.5  # spine thickness (z)
     tab: float = 3.0  # tab thickness (z); the lip behind it is spine - tab - fit thick
@@ -124,6 +125,11 @@ def geometry(pb: PegboardConfig = DEFAULT_PB, jc: JointConfig = DEFAULT_JC) -> H
     tab_top = spine_top + jc.tab_len
     if yc < tab_top + 2:
         raise ValueError("the arc centre must lie above the hook (arc_centre too small)")
+    r_out = radii(0.0)[1]
+    z_back = -(pb.board_t + jc.arc_behind)
+    deepest = -(zc + r_out * math.sin(math.asin((z_back - zc) / ((radii(0.0)[0] + r_out) / 2)))) - pb.board_t
+    if deepest > jc.max_behind - jc.round_convex:
+        raise ValueError(f"hook would reach {deepest:.1f} mm behind the board (limit {jc.max_behind} mm)")
     return HookGeometry(
         width=jc.width,
         slot=slot,
@@ -186,13 +192,19 @@ def hook_profile(pb: PegboardConfig = DEFAULT_PB, jc: JointConfig = DEFAULT_JC) 
     return prof.buffer(0)
 
 
-def board_profile(pb: PegboardConfig = DEFAULT_PB, jc: JointConfig = DEFAULT_JC, wall_gap: float = 12.7):
+def board_profile(pb: PegboardConfig = DEFAULT_PB, jc: JointConfig = DEFAULT_JC, wall_gap: float = 12.0):
     """The pegboard as the hook sees it in its side profile: slab with effective-height slots, wall behind it."""
     g = geometry(pb, jc)
     slab = box(-pb.board_t, -200, 0, 200)
     slots = [box(-pb.board_t - 1, y - g.slot / 2, 1, y + g.slot / 2) for y in (0.0, -pb.pitch)]
     wall = box(-pb.board_t - wall_gap - 50, -200, -pb.board_t - wall_gap, 200)
     return unary_union([slab.difference(unary_union(slots)), wall])
+
+
+def depth_behind(pb: PegboardConfig = DEFAULT_PB, jc: JointConfig = DEFAULT_JC) -> float:
+    """How far the hook reaches behind the board's back face (mm), at rest and therefore also while mounting: the
+    mounting rotation only slides the arcs forward along themselves."""
+    return -(hook_profile(pb, jc).bounds[0] + pb.board_t)
 
 
 def removal_check(pb: PegboardConfig = DEFAULT_PB, jc: JointConfig = DEFAULT_JC, step_deg: float = 0.5) -> dict:
