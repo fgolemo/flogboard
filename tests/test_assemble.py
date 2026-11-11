@@ -102,3 +102,17 @@ def test_exports(sil, tmp_path):
 def test_part_too_big_for_plate():
     with pytest.raises(PlateError):
         arrange([PrintPart("huge", bd.Solid.make_box(300, 20, 5))])
+
+
+def test_no_groove_between_base_and_block():
+    """The block's back edge is not chamfered, so it meets the rail base flush (no notch around the holder)."""
+    from shapely.geometry import box as sbox
+
+    from flogboard.cad.holder import PocketParams, RectSelection, build_pocket_holder
+
+    holder = build_pocket_holder(sbox(80, 40, 140, 160), RectSelection(110, 70, 90, 60), PocketParams(depth=8))
+    asm = assemble(holder)
+    so = asm.info["standoff"]
+    for z in (so + 0.05, so + 0.3):
+        section = asm.holder.intersect(bd.Box(400, 400, 0.02).translate((0, 0, z)))
+        assert sum(s.volume for s in section) / 0.02 == pytest.approx(holder.footprint.area, rel=0.005)

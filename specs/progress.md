@@ -289,3 +289,4 @@ Built ahead of M7 because the M7 done criterion (upload → 3MF) needs it. Not d
   - 3MF download 200, a valid zip (67 kB);
   - phone width: no horizontal scroll on Mount and Download; no console errors.
 - Not checked: opening the 3MF in Bambu Studio (human); touch gestures on a real phone.
+- Follow-up (2026-11-10): removed the chamfer on the pocket block's back edge. In the assembly the block sits on the rail base, so that chamfer left a 0.6 mm groove around the holder at the seam. Only the front edge is chamfered now; `test_no_groove_between_base_and_block` checks the section just above the seam is the full footprint.

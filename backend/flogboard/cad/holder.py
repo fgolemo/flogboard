@@ -70,7 +70,7 @@ class PocketParams:
     recess: bool = False
     recess_drop: float = 3.0  # d: how far the tool slides down behind the lip
     lip: float = 2.0  # lip thickness above the 45° transition
-    edge_chamfer: float = 0.6  # outer top and bottom edges of the block; 0 disables
+    edge_chamfer: float = 0.6  # outer front (top) edge of the block; 0 disables
 
 
 @dataclass
@@ -222,8 +222,8 @@ def _block(sel: Selection, height: float, chamfer: float) -> bd.Part:
     block = bd.extrude(sketch, amount=height)
     if chamfer > 0:
         c = min(chamfer, height / 3)
-        edges = block.edges().group_by(bd.Axis.Z)
-        block = bd.chamfer(edges[0] + edges[-1], c)
+        # Front edge only: the back sits on the rail base in the assembly, where a chamfer would leave a groove.
+        block = bd.chamfer(block.edges().group_by(bd.Axis.Z)[-1], c)
     return block
 
 
